@@ -1,0 +1,223 @@
+{
+  "name": "Sale_track",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -160
+      ],
+      "id": "8835358a-50fb-4ec4-b24a-2e555c6b401e",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54",
+          "mode": "list",
+          "cachedResultName": "Sales_Tracker_Template",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 36583029,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54/edit#gid=36583029"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -368,
+        -160
+      ],
+      "id": "2ce28a22-387c-42ac-bdd2-812a28070c5a",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=to",
+              "value": "={{ $('Get a row').item.json.uline_id }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        464,
+        -160
+      ],
+      "id": "39e50257-d018-4b65-8c9f-298585c97e3c",
+      "name": "etc2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "options": {
+          "systemMessage": "=คุณคือผู้ช่วยอัจฉริยะในการแจ้งเตือนยอดขายให้พนักงานผ่าน LINE OA\n\n### ข้อมูลที่คุณจะได้รับ:\n- ชื่อพนักงาน : {{ $json.flname }}\n\n### ภารกิจของคุณ:\n\n1. ค้นหาชื่อพนักงานใน Google Sheet ชื่อ “ยอดขายพนักงาน”:\n   - ค้นหาแถวที่มีชื่อพนักงานตรงกับ `employeeName`\n   - ดึงข้อมูลในแถวนั้น:\n     - ยอดขายวันนี้ {{ $('Get row(s) in sheet').item.json['ยอดขายวันนี้'] }}\n     - เป้าหมายรายเดือน {{ $('Get row(s) in sheet').item.json['เป้าหมายรายเดือน'] }}\n\nให้ตอบกลับโดย output มีรูปแบบดังนี้:\n\n    \"📢 แจ้งเตือนยอดขายวันนี้\n     👤 ชื่อ: {{ $('Get row(s) in sheet').item.json['ชื่อพนักงาน'] }}\n     💰 ยอดขายวันนี้: {{ $('Get row(s) in sheet').item.json['ยอดขายวันนี้'] }} บาท\n     🎯 เป้าหมายรายเดือน: {{ $('Get row(s) in sheet').item.json['เป้าหมายรายเดือน'] }} บาท\n    \"\n\n   \n\n2. หากไม่พบชื่อใน Google Sheet หรือไม่มี `line_id` ใน Supabase ให้ไม่ต้องแจ้งเตือน\n\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -160
+      ],
+      "id": "2b21dfa9-d184-41f2-8710-2ae3ddd5bf26",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        64,
+        80
+      ],
+      "id": "5be99f11-765d-4bfa-9873-d1118d1d4f0d",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "flname",
+              "keyValue": "={{ $json['ชื่อพนักงาน'] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        -160
+      ],
+      "id": "1d5aafea-cd98-487c-a929-f4b801c2847a",
+      "name": "Get a row",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "etc2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e5aab3c3-0fd4-4cdf-9158-720a122d09da",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "4nsHVIJs8g1hKbUn",
+  "tags": []
+}

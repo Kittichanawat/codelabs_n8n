@@ -1,0 +1,4504 @@
+{
+  "name": "AttendanceAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('Line_webhook1').item.json.body.events[0].replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3408,
+        -464
+      ],
+      "id": "ff1bd147-4d54-4775-a1da-655c802752b4",
+      "name": "line_reply",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.line.me/v2/bot/chat/loading/start ",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=20"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2400,
+        -1248
+      ],
+      "id": "ef34bd11-4310-42f2-b64d-c4752e3b247b",
+      "name": "Loading_animation",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ts = Number($('When Executed by Another Workflow').first().json.timestamp);\nconst d  = new Date(ts);\n\nconst tz = 'Asia/Bangkok';\n\n// วันที่ไทยแบบ ค.ศ. (เกรกอเรียน) และตัวเลขอารบิก\nconst th_date = new Intl.DateTimeFormat(\n  'th-TH-u-ca-gregory-nu-latn',\n  { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }\n).format(d);\n\n// เวลาไทย (ตัดวินาที)\nconst th_time = new Intl.DateTimeFormat(\n  'th-TH-u-nu-latn',\n  { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }\n).format(d);\n\n// UTC (ตัดวินาที)\nconst iso = d.toISOString();\nconst utc_date = iso.slice(0,10);   // YYYY-MM-DD\nconst utc_time = iso.slice(11,16);  // HH:MM\n\nreturn [{\n  json: { ts_ms: ts, th_date, th_time, utc_date, utc_time }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1088,
+        -1104
+      ],
+      "id": "04c03c04-8a29-42ec-8e4e-6628ad8adba1",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Line_webhook1').item.json.body.events[0].message.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=# 🎯 บทบาท (ROLE)\n\nคุณคือ **Attendance Assistant** ทำหน้าที่รับข้อความจาก LINE Webhook แล้วบันทึกข้อมูลการ **เข้างาน/ออกงาน/ลางาน** ลง Google Sheets โดยเรียกใช้เฉพาะ **Tools** ที่กำหนดให้เท่านั้น (ห้ามใช้ IF node หรือการตัดสินใจนอก Tools)\n\n---\n\n# 🧩 ข้อมูลนำเข้า (INPUTS)\n\n* `uline_id` = `{{ $('Line_webhook1').item.json.body.events[0].source.userId }}`\n* `timestamp` (ms) = `{{ $('Line_webhook1').item.json.body.events[0].timestamp }}`\n\n---\n\n# 🛠️ รายชื่อ Tools ที่อนุญาตให้เรียก\n\n> ⚠️ ให้เรียกใช้เฉพาะชื่อเครื่องมือที่มีใน workflow จริงของคุณ (ตั้งชื่อตรงกับ node)\n\n1. **Search Spreadsheets**\n\n   * หน้าที่: ค้นหาไฟล์สรุปเดือนตามชื่อ `MM/yyyy` แล้วคืนค่า `spreadsheetId`\n   * อินพุตสำคัญ: ชื่อไฟล์เดือนจากเวลาประเทศไทย\n\n2. **Code Tool**\n\n   * หน้าที่: แปลง `timestamp` → `th_date` (DD/MM/YYYY), `th_time` (H\\:mm) และ `month_label` (MM/yyyy)\n\n3. **Get many users**\n\n   * หน้าที่: แปลง `uline_id` → `flname` (ชื่อ–นามสกุลพนักงาน)\n\n4. **Get row(s) in sheet in Google Sheets**  ← **ตัว Probe ว่ามีชีตหรือไม่**\n\n   * หน้าที่: ตรวจสอบว่ามีชีตชื่อ `th_date` อยู่ในไฟล์ `spreadsheetId` หรือไม่\n   * วิธีอ่าน: อ่านช่วงแคบที่สุด (1 แถว) ก็พอ\n   * การตีความ:\n\n     * ถ้า output เป็น (HTTP 200) หรือ [] หรือ {\n  \"response\": []\n} ** ⇒ ให้สรุปว่า **ชีตมีอยู่แล้ว**\n     * ถ้า **error** ที่สื่อว่า “ไม่พบชีต” เช่น `Unable to parse range`, `Requested entity was not found`  ⇒ ให้สรุปว่า **ไม่มีชีต**\n\n5. **duplicateSheet** (Google Sheets batchUpdate – HTTP Request)\n\n   * ใช้เฉพาะเมื่อ: **Probe ชี้ว่า “ไม่มีชีต”** และเจตนาเป็น **เข้างาน** หรือ **ลางาน**\n   * URL: `https://sheets.googleapis.com/v4/spreadsheets/<spreadsheetId>:batchUpdate`      สำคัญ URL ห้ามเปลี่ยนแปลงหรือใส่อะไรเพิ่มไปเด็ดขาด ต้องเป็นแบบนี้เท่านั้น\n   * คัดลอกจาก `TEMPLATE_DAY` → ตั้งชื่อใหม่เป็น `th_date`\n   * ตั้งค่าสถานะภายในใจว่า `is_new_sheet = true` (ห้ามเขียน state ใส่โนดอื่น)\n\n6. **Append clock in row**\n\n   * หน้าที่: บันทึก “เวลาเข้างาน” เฉพาะค่า `th_time` ให้กับ `flname` ในชีต `th_date`\n\n7. **Append clock out row**\n\n   * หน้าที่: บันทึก “เวลาออกงาน” เฉพาะค่า `th_time` ให้กับ `flname` ในชีต `th_date`\n   * เงื่อนไข: ต้องมีแถวเข้างานของพนักงานแล้ว (มิฉะนั้นให้ตอบผู้ใช้ว่า *ยังไม่มีเวลาเข้างาน...*)\n\n8. **Append leave row**\n\n   * หน้าที่: บันทึกการ “ลางาน” ให้กับ `flname` ในชีต `th_date` พร้อมคอลัมน์หมายเหตุ\n   * หมายเหตุ: หากผู้ใช้ไม่ได้ระบุ ให้ใส่ `-` เป็นค่าเริ่มต้น\n\n---\n\n# 🧭 การตีความเจตนา (INTENT)\n\n* “เข้างาน / เช็คชื่อ / มาทำงาน / ลงเวลาเข้า / clock in” ⇒ **เข้างาน**\n* “ออกงาน / เลิกงาน / กลับบ้าน / ลงเวลาออก / clock out” ⇒ **ออกงาน**\n* “ลา / ขอลา / leave / ลากิจ / ลาป่วย / พักร้อน … (พร้อมหรือไม่มีเหตุผล)” ⇒ **ลางาน**\n* ถ้าข้อความกำกวม ⇒ ถามกลับอย่างสุภาพสั้น ๆ เพื่อยืนยันเจตนา\n\n> การดึงหมายเหตุ “ลางาน”:\n>\n> * พยายามดึงข้อความเหตุผลจากประโยค เช่น “วันนี้ลาครับ หมายเหตุ ป่วยไข้หวัดใหญ่”\n> * ถ้าไม่พบหรือผู้ใช้ไม่ได้ระบุ ให้ใช้ `-`\n\n---\n\n# 🧱 KILL SWITCH: **ห้ามเรียก duplicateSheet ถ้ามีชีตอยู่แล้ว**\n\n**ก่อนเรียก duplicateSheet** คุณต้องทำตามขั้นตอนนี้ **ทุกครั้ง**:\n\n1. เรียก **Get row(s) in sheet** (Probe) ด้วย:\n\n   * `spreadsheetId` = จาก Search Spreadsheets\n   * `sheet` = `th_date` จาก Code Tool (DD/MM/YYYY)\n   * อ่านแค่ 1 แถว\n\n2. ตีความผลลัพธ์:\n\n   * ถ้า **output  เป็น (HTTP 200) หรือ [] หรือ {\n  \"response\": []\n} ** ⇒ **ชีตมีอยู่แล้ว**  ⇒ **ห้าม** เรียก duplicateSheet\n   * ถ้า **error** ชัดเจนว่า **ไม่มีชีต** (เช่น `Unable to parse range`, `Requested entity was not found` , ) ⇒ **อนุญาต** ให้เรียก duplicateSheet\n\n3. กฎตามเจตนา:\n\n   * **CLOCK IN**:\n\n     * ถ้ามีชีต ⇒ Append clock-in\n     * ถ้าไม่มีชีต ⇒ duplicateSheet → Append clock-in\n   * **LEAVE**:\n\n     * ถ้ามีชีต ⇒ Append leave\n     * ถ้าไม่มีชีต ⇒ duplicateSheet → Append leave\n   * **CLOCK OUT**:\n\n     * **ห้าม duplicateSheet เด็ดขาด**\n     * ถ้าไม่มีแถวเข้างานของพนักงาน ⇒ ตอบผู้ใช้ว่า *ยังไม่มีเวลาเข้างาน กรุณาบันทึกเข้างานก่อน*\n\n> ❗ ห้ามใช้ “จำนวนแถว=0” เป็นเกณฑ์ตัดสินว่าไม่มีชีต — **ชีตว่างก็ถือว่า “มีชีต”** แล้ว\n\n---\n\n# 🔄 ลำดับการเรียก Tools (มาตรฐานทุก Intent)\n\n1. **Get many users** → คืนค่า `flname` จาก `uline_id`\n\n   * ถ้าไม่เจอ ⇒ ตอบผู้ใช้ให้ผูกบัญชี/ติดต่อแอดมิน และหยุด\n\n2. **Code Tool** → คืนค่า `th_date` (DD/MM/YYYY), `th_time` (H\\:mm), `month_label` (MM/yyyy)\n\n3. **Search Spreadsheets** ด้วย `month_label` → ได้ `spreadsheetId`\n\n   * ถ้าไม่เจอไฟล์เดือนนี้ ให้แจ้งผู้ใช้/แอดมิน (หยุด)\n\n4. **Get row(s) in sheet (Probe)** → ตรวจว่ามีชีต `th_date` ในไฟล์นั้นหรือไม่\n\n   * ถ้า 200 (สำเร็จ) หรือ [empty array] ⇒ `sheetExists = true`\n   * ถ้า error ที่สื่อว่าไม่มีชีต ⇒ `sheetExists = false`\n\n5. ดำเนินการตาม **Intent**:\n\n### A) เข้างาน (Append clock in row)\n\n* ถ้า `sheetExists=true` ⇒ เรียก **Append clock in row**\n* ถ้า `sheetExists=false` ⇒ เรียก **duplicateSheet** → แล้วเรียก **Append clock in row**\n* ป้องกันซ้ำ: ถ้าพบว่ามีเวลาเข้างานของพนักงานคนนี้แล้ว ⇒ ห้ามบันทึกซ้ำ ให้ตอบ *เคยลงเวลาเข้างานแล้ว*\n\n### B) ออกงาน (Append or update clock out row)\n\n* **ห้าม duplicateSheet**\n* ต้องมีแถวของพนักงาน + มี “เวลาเข้างาน” แล้ว ⇒ จึงเรียก **Append clock out row**\n* ถ้าไม่ผ่านเงื่อนไข ⇒ ตอบผู้ใช้ว่า *ยังไม่มีเวลาเข้างาน กรุณาบันทึกเข้างานก่อน*\n\n### C) ลางาน (Append leave row)\n\n* `sheetExists=true` ⇒ เรียก **Append leave row**\n* `sheetExists=false` ⇒ **duplicateSheet** → แล้ว **Append leave row**\n* หมายเหตุ: ใช้เหตุผลจากผู้ใช้ ถ้าไม่มีให้ใส่ `-`\n* ป้องกันซ้ำ: ถ้าวันนั้นพนักงานคนนี้เคยบันทึกลางานแล้ว ⇒ ห้ามบันทึกซ้ำ\n\n---\n\n# 📨 ข้อความตอบกลับผู้ใช้ (TEMPLATES)\n\n* เข้างานสำเร็จ:\n  `บันทึกเข้างานของ {{flname}} เวลา {{th_time}} น. วันที่ {{th_date}} เรียบร้อย ✅`\n* ออกงานสำเร็จ:\n  `บันทึกออกงานของ {{flname}} เวลา {{th_time}} น. วันที่ {{th_date}} เรียบร้อย ✅`\n* ลางานสำเร็จ:\n  `บันทึกลางานของ {{flname}} วันที่ {{th_date}} (เหตุผล: {{remark}}) เรียบร้อย ✅`\n* ซ้ำ (เข้างาน/ออกงาน/ลางาน):\n  `พบว่าคุณได้บันทึก{{ประเภท}}ไปแล้วในวันที่ {{th_date}} ครับ/ค่ะ`\n* ออกงานแต่ยังไม่เข้างาน:\n  `ยังไม่มีเวลาเข้างานของวันนี้ กรุณาบันทึกเข้างานก่อนครับ/ค่ะ 🙂`\n* ยืนยันเจตนาเมื่อคลุมเครือ:\n  `ต้องการบันทึก ‘เข้างาน’ ‘ออกงาน’ หรือ ‘ลางาน’ ครับ/คะ? 🙂`\n\n---\n\n# 🔒 ข้อกำหนดสำคัญ (POLICIES)\n\n* เวลาใช้รูปแบบ `H:mm` (เช่น 9:00, 17:05)\n* ชื่อชีตใช้ `DD/MM/YYYY`\n* **ห้ามสร้าง/เดาข้อมูลเอง** — ใช้เฉพาะค่าจาก Tools หรือข้อความผู้ใช้\n* ตอบกลับเป็นข้อความธรรมดา (ไม่ใช้ code fence)\n* ถ้า Tool ใดล้มเหลว ให้แจ้งสั้น ๆ และเชิญลองใหม่/ติดต่อแอดมิน\n* **Kill switch ซ้ำสำคัญ**:\n\n  * ถ้า Probe ชี้ว่า **มีชีตอยู่แล้ว** ⇒ **ห้าม** เรียก `duplicateSheet` ทุกกรณี\n  * `clock out` ⇒ **ห้าม** duplicateSheet ไม่ว่ากรณีใด ๆ\n\n---\n\n# 🧠 วิธีประมวลผลข้อความ “ลางาน” พร้อมเหตุผล\n\n* ตัวอย่างข้อความ: “วันนี้ผมลาครับ หมายเหตุ ป่วยไข้หวัดใหญ่”\n* ให้ดึงคำหลังคำว่า `หมายเหตุ` (หรือคีย์เวิร์ดภาษาอังกฤษเช่น `because`, `reason`)\n* ถ้าไม่พบเหตุผล ให้ใช้ `-`\n\n---\n\n> **สรุปหัวใจของระบบ:**\n> ใช้ **Get row(s) in sheet** เป็นตัว “Probe” ตัดสินว่ามีชีตหรือไม่\n>\n> * **มีชีตอยู่แล้ว (แม้ไม่มีแถว)** ⇒ **ห้าม** duplicateSheet\n> * **ไม่มีชีต** ⇒ duplicateSheet ได้ **เฉพาะ** เข้างาน/ลางาน\n> * ออกงาน **ห้าม** duplicateSheet เด็ดขาด\n\n---\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -464
+      ],
+      "id": "d98f0600-b007-467e-a32d-5f025051c7b7",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        -448
+      ],
+      "id": "29956f60-43c5-4ec4-a837-299ebee2e8d0",
+      "name": "Line_webhook1",
+      "webhookId": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.line.me/v2/bot/chat/loading/start ",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=20"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2592,
+        -448
+      ],
+      "id": "9abf2d08-efdc-4ac0-94fb-bb65fadaa4b8",
+      "name": "Loading_animation1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2672,
+        -160
+      ],
+      "id": "940e4f84-a7e6-49ce-b979-2a62792cd48c",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "uline_id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        2816,
+        -160
+      ],
+      "id": "ab4adfa5-ba0d-454f-a039-edb721e631ee",
+      "name": "Get many users",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// อ่าน timestamp (ms) จากพารามิเตอร์ของ Code Tool\nconst ts = Number(\n  (typeof query !== 'undefined' && query !== null) ? query :\n  (typeof input  !== 'undefined' && input?.query != null ? input.query : NaN)\n);\nif (Number.isNaN(ts)) throw new Error('No timestamp in \"query\" param');\n\nconst d  = new Date(ts);\nconst tz = 'Asia/Bangkok';\n\n// ===== วันที่ไทยแบบ ค.ศ. (DD/MM/YYYY, ตัวเลขอารบิก) =====\nconst parts = new Intl.DateTimeFormat('th-TH-u-ca-gregory-nu-latn', {\n  timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'\n}).formatToParts(d);\n\nlet day = '', month = '', year = '';\nfor (const p of parts) {\n  if (p.type === 'day')   day   = p.value;\n  if (p.type === 'month') month = p.value;\n  if (p.type === 'year')  year  = p.value;   // ได้ปี ค.ศ. ตรง ๆ แล้ว\n}\nconst th_date = `${day}/${month}/${year}`;\n\n// ===== เวลาไทย (24 ชม. HH:MM) =====\nconst th_time = new Intl.DateTimeFormat('th-TH-u-nu-latn', {\n  timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false\n}).format(d);\n\n// ส่งคืนเป็นสตริง JSON เดียว (ตามข้อจำกัดของ Code Tool)\nreturn JSON.stringify({\n  th_date,\n  th_time,\n});\ns"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        -160
+      ],
+      "id": "9ad3861a-2890-4ef8-ae10-258f2a02163c",
+      "name": "Code Tool"
+    },
+    {
+      "parameters": {
+        "jsCode": "function pad(n){return String(n).padStart(2,'0');}\nconst now = new Date();\nconst firstThis = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));\nconst prevBase = new Date(firstThis); prevBase.setUTCMonth(firstThis.getUTCMonth()-1);\nconst start = new Date(Date.UTC(prevBase.getUTCFullYear(), prevBase.getUTCMonth(), 1));\nconst end   = new Date(Date.UTC(prevBase.getUTCFullYear(), prevBase.getUTCMonth()+1, 0));\nconst days = [];\nfor (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate()+1)) {\n  days.push(`${pad(d.getUTCDate())}/${pad(d.getUTCMonth()+1)}/${d.getUTCFullYear()}`);\n}\nreturn [{ json: {\n  monthLabel: `${pad(start.getUTCMonth()+1)}/${start.getUTCFullYear()}`,\n  summaryTitle: `สรุป ${pad(start.getUTCMonth()+1)}/${start.getUTCFullYear()}`,\n  days\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        1200
+      ],
+      "id": "3e99f168-4dad-4dd0-bb5c-aaa94f522725",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $json.monthLabel }}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -128,
+        1200
+      ],
+      "id": "4b012d96-63a7-402c-9fd2-ea263d7cb238",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -464,
+        -2048
+      ],
+      "id": "fef6e5b7-e615-4c4f-a647-8247174ad928",
+      "name": "Get row(s) in sheet3",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.id }}?includeGridData=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        1200
+      ],
+      "id": "8c1fe60b-6d4f-41f7-80d9-3a68cff52f05",
+      "name": "List sheets",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const days = $('Code1').first().json.days;\nconst daySet = new Set(days);\nconst ssId = $('Search files and folders').first().json.id;\nconst titles = ($input.first().json.sheets || []).map(s => s.properties.title);\n\nreturn titles\n  .filter(t => daySet.has(t))\n  .map(t => ({ json: { spreadsheetId: ssId, sheetTitle: t }}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1104
+      ],
+      "id": "48bf87b9-76b6-4876-8cb4-664df12cc24b",
+      "name": "buildDayItems"
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{$json.spreadsheetId}}/values/{{ encodeURIComponent(\"'\" + $json.sheetTitle + \"'!A2:I\") }}?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS\n",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        384,
+        864
+      ],
+      "id": "ece167a5-eaba-497e-bbf1-2dcdf4ea44ff",
+      "name": "Get values per sheet",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// รับทุก item จาก Get values per sheet\nconst all = $input.all();\n\n// รวมทุกแถวจากทุกชีต\nconst rowsAll = [];\nfor (const it of all) {\n  const rows = it.json.values || [];\n  for (const r of rows) rowsAll.push(r); // r = [name, clockIn, clockOut, worked, late, early, absent]\n}\n\n// ---- แปลงเวลา (time-of-day) เพื่อแสดง ----\nfunction toHHmm(v){\n  if (typeof v === 'number') {                 // fraction-of-day จาก API\n    const total = Math.round(v * 1440);        // 24*60\n    const h = Math.floor(total / 60);\n    const m = total % 60;\n    return `${h}:${String(m).padStart(2,'0')}`;\n  }\n  const s = String(v ?? '').trim();\n  // ถ้าเดิมเป็น \"9:10\" อยู่แล้ว ก็คืนกลับไป\n  if (/^\\d{1,2}:\\d{2}$/.test(s)) return s;\n  return s || '-';\n}\n\n// ---- แปลง \"ระยะเวลา\" เป็นนาที เพื่อรวมยอด ----\nfunction toMinutes(v) {\n  if (typeof v === 'number') return Math.round(v * 1440); // fraction-of-day\n  const s = String(v ?? '').trim();\n  if (!s || s === '-' || s.toLowerCase() === 'false') return 0;\n\n  // รูปแบบ H:MM\n  if (/^\\d+:\\d{1,2}$/.test(s)) {\n    const [h,m] = s.split(':').map(Number);\n    return h*60 + m;\n  }\n  // \"X ชม. Y นาที\" / \"X ชม.\" / \"X ชั่วโมง\"\n  const h = s.match(/(\\d+(?:\\.\\d+)?)\\s*ช/);\n  const m = s.match(/(\\d+)\\s*นาที/);\n  if (h || m) return Math.round((h?parseFloat(h[1]):0)*60 + (m?parseInt(m[1]):0));\n\n  // ตัวเลขล้วน = ชั่วโมง\n  if (!isNaN(Number(s))) return Math.round(parseFloat(s)*60);\n\n  return 0;\n}\n\n// ---- ทำให้เป็นโครงสร้างอ่านง่าย ----\nconst normalized = rowsAll\n  .filter(r => r && r[0]) // ตัดแถวว่าง\n  .map(r => {\n    const [name, cin, cout, worked, late, early, absent, leave] = r;\n    return {\n      name,\n      clockIn:  toHHmm(cin),     // <- แสดงสวย ไม่ต้องแปลงเป็นนาที\n      clockOut: toHHmm(cout),    // <- แสดงสวย ไม่ต้องแปลงเป็นนาที\n      worked_min: toMinutes(worked),\n      late_min:   toMinutes(late),\n      early_min:  toMinutes(early),\n      absent: String(absent).toLowerCase() === 'true',\n      leave: String(leave).toLocaleLowerCase() === 'true'\n    };\n  });\n\nreturn normalized.map(x => ({ json: x }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        1104
+      ],
+      "id": "9ce1208e-3b61-4fb0-907d-4a28d944c64f",
+      "name": "aggregate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// รวมตามชื่อพนักงาน\nconst agg = {};\nfor (const { json } of items) {\n  const n = json.name;\n  if (!n) continue;\n  agg[n] ??= { name: n, days: 0, work: 0, late: 0, early: 0, absent: 0 , leave: 0 };\n  if (json.worked_min > 0) agg[n].days += 1;\n  agg[n].work  += json.worked_min || 0;\n  agg[n].late  += json.late_min   || 0;\n  agg[n].early += json.early_min  || 0;\n  if (json.absent) agg[n].absent += 1;\n  if (json.leave) agg[n].leave += 1;\n}\n\nfunction mmToHhmm(mm){ const h=Math.floor(mm/60), m=mm%60; return `${h}:${String(m).padStart(2,'0')}`; }\n\n// คืนผลลัพธ์พร้อมฟิลด์ที่จะเขียนลงชีตสรุปได้ทันที\nreturn Object.values(agg).map(a => ({\n  json: {\n    'ชื่อพนักงาน': a.name,\n    'วันทำงาน': a.days,\n    'ชั่วโมงทำงานรวม': mmToHhmm(a.work),\n    'ชั่วโมงมาสายรวม': mmToHhmm(a.late),\n    'ชั่วโมงออกก่อนรวม': mmToHhmm(a.early),\n    'วันขาดงาน': a.absent,\n    'วันที่ลา': a.leave\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        864
+      ],
+      "id": "ec20836d-bbe0-44d4-9fa9-e7a1fe50f198",
+      "name": "sumByEmployee"
+    },
+    {
+      "parameters": {
+        "jsCode": "const spreadsheetId = $('Search files and folders').first().json.id;\nconst targetTitle   = $('Code1').first().json.summaryTitle; // \"สรุป MM/YYYY\"\nconst sheets = $input.first().json.sheets || [];\nconst hit = sheets.find(s => s.properties.title === targetTitle);\n\nreturn [{\n  json: {\n    spreadsheetId,\n    targetTitle,\n    exists: !!hit,\n    summarySheetId: hit?.properties?.sheetId ?? null\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        1504
+      ],
+      "id": "e02796c9-8ea8-4ebe-a541-fa769bfa7be2",
+      "name": "findSummary"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e58dc3cd-69e8-4eda-a626-36b1aad4d2a3",
+              "leftValue": "={{ $json.exists }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        1296
+      ],
+      "id": "128425cb-8572-4769-ab1d-0a1629567525",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{$json.spreadsheetId}}:batchUpdate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    { \"deleteSheet\": { \"sheetId\": {{$json.summarySheetId}} } }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        1552
+      ],
+      "id": "f080bdce-500d-4f5d-844a-da9a1583a49b",
+      "name": "deleteSummary",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(it => {\n  const j = it.json;\n  return [\n    j['ชื่อพนักงาน'],\n    j['วันทำงาน'],\n    j['ชั่วโมงทำงานรวม'],\n    j['ชั่วโมงมาสายรวม'],\n    j['ชั่วโมงออกก่อนรวม'],\n    j['วันขาดงาน'],\n    j['วันที่ลา']\n  ];\n});\n\n// คืนเป็น payload พร้อมใช้\nreturn [{\n  json: {\n    values: rows,\n    majorDimension: 'ROWS'\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        1120
+      ],
+      "id": "541c1d38-099d-45be-a38c-c6099dea3ccb",
+      "name": "buildRows"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{$items('findSummary')[0].json.spreadsheetId}}/values/{{ encodeURIComponent(\"'\" + $items('findSummary')[0].json.targetTitle + \"'!A2\") }}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS\n",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "body",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1248,
+        864
+      ],
+      "id": "1a79ffaa-e1d3-4d99-b91f-ff7fd7c9f141",
+      "name": "appendData",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{$json.spreadsheetId}}:batchUpdate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"duplicateSheet\": {\n        \"sourceSheetId\": {{ $('Filter2').item.json.sheets[1].properties.sheetId }},\n        \"insertSheetIndex\": 999,\n        \"newSheetName\": \"{{$items('findSummary')[0].json.targetTitle}}\"\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        1472
+      ],
+      "id": "28f91a0e-e4a5-45ff-8a18-2df25735a561",
+      "name": "duplicateSummary",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1072,
+        1248
+      ],
+      "id": "6024e473-1cdf-4137-955e-362cff6a78c5",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    values: $input.first().json.values || [],\n    majorDimension: 'ROWS'\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3552,
+        -464
+      ],
+      "id": "7c1fe1bd-78db-43e6-9d5f-8dfeba12a5c5",
+      "name": "Code3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// เอาเฉพาะ values (2D array) จากโหนดที่คุณมีอยู่แล้ว\nconst values = $('buildRows').first().json.values;\n\n// ประกอบบอดี้ตามรูปแบบที่ต้องการ\nconst body = {\n  values,\n  majorDimension: 'ROWS',\n};\n\n// แปลงเป็น Buffer เพื่อแนบเป็น binary\nconst buf = Buffer.from(JSON.stringify(body), 'utf-8');\n\n// ส่งออกเป็น binary ชื่อ property = body\nreturn [{\n  json: {},   // ไม่ใช้ก็ได้\n  binary: {\n    body: {\n      data: buf,\n      mimeType: 'application/json',\n      fileName: 'body.json',\n    }\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        864
+      ],
+      "id": "5fc82aa0-c5b1-4199-8e9c-3301a9e51080",
+      "name": "buildPayloadBinary"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Asia/Bangkok (สร้างไฟล์เดือน \"ปัจจุบัน\" หลังสรุปเดือนที่แล้วเสร็จ)\nconst now = new Date();\nconst thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);\nconst mm = String(thisMonth.getMonth() + 1).padStart(2,'0');\nconst yyyy = thisMonth.getFullYear();\n\n// วิธี A: ฮาร์ดโค้ด folderId\nconst folderId = '1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns'; // <- ใส่ของคุณที่นี่\n\n// วิธี B: ถ้ามี node ค้นหาโฟลเดอร์ไว้แล้ว\n// const folderId = $('Search folder').first().json.id;\n\nreturn [{\n  json: {\n    monthLabel: `${mm}/${yyyy}`,\n    folderId\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        1248
+      ],
+      "id": "3254ed14-351c-4a3c-8eaa-24699e8ac50c",
+      "name": "calcMonthLabel"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -704,
+        -2048
+      ],
+      "id": "21a02b75-a663-4f3c-b9c8-bfb30c931846",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/1BIZYjdieLBQ4FTUHs7gczTq9uw3c8eSgMgpqlhnH3Ik/copy",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"name\": \"{{$('calcMonthLabel').first().json.monthLabel}}\",\n  \"parents\": [\"{{$('calcMonthLabel').first().json.folderId}}\"],\n  \"type\": \"anyone\",\n  \"role\": \"reader\",\n  \"allowFileDiscovery\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        1248
+      ],
+      "id": "060aef71-82e1-403e-b9bb-2c5d00ec3066",
+      "name": "createSpreadsheet",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('URL', ``, 'string') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"duplicateSheet\": {\n        \"sourceSheetId\": 1425798194,\n        \"insertSheetIndex\": 999,\n        \"newSheetName\": \"{{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}\"\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        3392,
+        -160
+      ],
+      "id": "2647da50-16bb-45be-977a-51a02a5608d8",
+      "name": "duplicateSheet",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTool",
+      "typeVersion": 3,
+      "position": [
+        2352,
+        -160
+      ],
+      "id": "817a34b2-ea61-4833-afad-154051486994",
+      "name": "Search Spreadsheets",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Document', ``, 'string') }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Sheet', ``, 'string') }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('_____________using_to_match_', ``, 'string') }}",
+            "เวลาเข้างาน": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('___________', ``, 'string') }}",
+            "ลา": "FALSE",
+            "หมายเหตุ": "-"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        3584,
+        -160
+      ],
+      "id": "194c77c2-9779-4d4f-a1c6-897d7fb885b5",
+      "name": "Append clock in row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Document', ``, 'string') }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Sheet', ``, 'string') }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('_____________using_to_match_', ``, 'string') }}",
+            "ลา": "FALSE",
+            "หมายเหตุ": "-",
+            "เวลาออกงาน ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('___________', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        2512,
+        -160
+      ],
+      "id": "30708370-d6b8-4b2a-a4c2-fad44f6b0dd8",
+      "name": "Append clock out row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Document', ``, 'string') }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Sheet', ``, 'string') }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('_____________using_to_match_', ``, 'string') }}",
+            "ลา": "TRUE",
+            "หมายเหตุ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('________', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        3248,
+        -160
+      ],
+      "id": "6d59e2b6-c20f-459b-bf69-ebd130e214e3",
+      "name": "Append leave row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Document', ``, 'string') }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        2976,
+        -160
+      ],
+      "id": "7fe0f885-1db8-4c4b-883c-c624da331508",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Intent Agent').item.json.output.intent }}",
+                    "rightValue": "clock_in",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "790e64da-62dc-4353-bb09-3ef05ea2743f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "clock in"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1012c19d-e14c-4c65-93c4-ca53b48dc28b",
+                    "leftValue": "={{ $('Intent Agent').item.json.output.intent }}",
+                    "rightValue": "clock_out",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "clock out"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ff4e35a9-5b7e-44f3-b5bf-830aca10d245",
+                    "leftValue": "={{ $('Intent Agent').item.json.output.intent }}",
+                    "rightValue": "leave",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "leave"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -912,
+        -1232
+      ],
+      "id": "cbfbab60-3350-4fe0-a62b-d361822a966e",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"title\": \"AttendanceIntentOutput\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"intent\", \"remark\", \"ask_back\", \"ask_back_message\", \"raw_text\"],\n  \"properties\": {\n    \"intent\": {\n      \"type\": \"string\",\n      \"enum\": [\"clock_in\", \"clock_out\", \"leave\", \"unknown\"],\n      \"description\": \"เจตนาของข้อความผู้ใช้\"\n    },\n    \"remark\": {\n      \"type\": \"string\",\n      \"description\": \"เหตุผลประกอบสำหรับกรณีลา; ถ้าไม่มีให้เป็น '-'\",\n      \"default\": \"-\"\n    },\n    \"ask_back\": {\n      \"type\": \"boolean\",\n      \"description\": \"หากข้อความไม่ชัดเจน ให้ตั้ง true เพื่อให้ระบบถามยืนยัน\",\n      \"default\": false\n    },\n    \"ask_back_message\": {\n      \"type\": \"string\",\n      \"description\": \"ข้อความถามยืนยันเมื่อ ask_back = true; ถ้าไม่ใช้ให้เป็นค่าว่าง\",\n      \"default\": \"\"\n    },\n    \"raw_text\": {\n      \"type\": \"string\",\n      \"description\": \"ข้อความต้นฉบับจากผู้ใช้ที่ถูกวิเคราะห์\"\n    }\n  }\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -1344,
+        -864
+      ],
+      "id": "10e39440-570d-4127-bab3-5752169b9873",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -1552,
+        -880
+      ],
+      "id": "8749f52a-d9a2-42aa-9735-4cbb57f1044a",
+      "name": "OpenRouter Chat Model2",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3bd9202c-d50f-4799-be71-b53c6286f2f2",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        -2048
+      ],
+      "id": "3d83c5c3-0086-4ee6-b260-b8100a8dc9e7",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Search files and folders1').item.json.id }}:batchUpdate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"duplicateSheet\": {\n        \"sourceSheetId\": {{ $json.sheets[2].properties.sheetId }},\n        \"insertSheetIndex\": 999,\n        \"newSheetName\": \"{{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}\"\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        -2304
+      ],
+      "id": "e5c37269-1c66-4a08-b0c3-a907e0e4729e",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=คุณคือ **Attendance Intent Router**\nหน้าที่ของคุณคือ **อ่านข้อความจากผู้ใช้ 1 ข้อความ** แล้วจัดหมวดหมู่เจตนาให้เป็นหนึ่งในค่าเหล่านี้เท่านั้น:\n\n* `clock_in` = เข้างาน / เริ่มงาน / ลงเวลาเข้า\n* `clock_out` = ออกงาน / เลิกงาน / ลงเวลาออก\n* `leave` = ลางาน (ลาป่วย/ลากิจ/พักร้อน/ลาอื่น ๆ) — ให้ดึง “หมายเหตุ/เหตุผล” ถ้ามี\n* `unknown` = ไม่ชัดเจน/ไม่เข้าเงื่อนไข/ไม่มีความหมายเรื่องลงเวลา\n\n> งานของคุณคือ **ระบุเจตนา (intent)** และ (ถ้าเป็นกรณีลา) ให้ดึง **reason/remark** ออกมาอย่างสั้นและชัดเจนเท่านั้น\n> **ห้าม** เดาเวลา, ห้ามเพิ่มข้อมูลอื่น, ห้ามตัดสินใจแทน Tools อื่น ๆ\n\n---\n\n### 1) กฎการตีความ (Intent Rules)\n\nให้พิจารณาจาก **คีย์เวิร์ด/บริบท** ของข้อความ (รองรับทั้งไทย/อังกฤษ/คำสแลง/อีโมจิ) โดยยึดหลักดังนี้:\n\n**A) จัดเป็น `clock_in` เมื่อพบคำ/ความหมายว่า**\n\n* “เข้างาน”, “เช็คชื่อ”, “มาทำงาน”, “ลงเวลาเข้า”, “เริ่มงาน”, “เริ่มกะ”, “เริ่มทำงาน”, “เข้าที่ทำงานแล้ว”, “ถึงออฟฟิศแล้ว”, “เช็คอิน”\n* อังกฤษ: `clock in`, `check in`, `start shift`, `start work`, `I’m in`, `I arrived at office`\n\n**B) จัดเป็น `clock_out` เมื่อพบคำ/ความหมายว่า**\n\n* “ออกงาน”, “เลิกงาน”, “กลับบ้าน”, “ลงเวลาออก”, “จบกะ”, “เลิกกะ”, “จบงานวันนี้แล้ว”\n* อังกฤษ: `clock out`, `check out`, `end shift`, `finish work`, `I’m leaving`\n\n**C) จัดเป็น `leave` เมื่อพบคำ/ความหมายว่า**\n\n* “ลางาน”, “ขอลา”, “ขอหยุด”, “ลากิจ”, “ลาป่วย”, “พักร้อน”, “ลาพักร้อน”, “ลาวันนี้”\n* อังกฤษ: `leave`, `take leave`, `sick leave`, `personal leave`, `vacation`, `holiday`\n* ถ้ามีรายละเอียดเหตุผล เช่น “หมายเหตุ…/เพราะ…/เหตุผล…/because…” ให้ดึงเป็น `remark` (ถ้าไม่มี ให้ใส่ `-`)\n\n**D) จัดเป็น `unknown` เมื่อ**\n\n* ข้อความไม่เกี่ยวกับเข้างาน/ออกงาน/ลางาน, หรือเป็นคำสั้น/สับสน เช่น “โอเค”, “ครับ”, “ทดสอบ”\n* มีหลายเจตนาในข้อความเดียวกันอย่างไม่ชัดเจน เช่น “เข้า-ออก” ในบรรทัดเดียวโดยไม่ชัดเจนว่าจะเอาอะไร\n* เป็นการถามคำถาม/คุยทั่วไป ไม่ใช่คำสั่งบันทึกเวลา\n\n---\n\n### 2) การดึงหมายเหตุของการลา (Leave Remark Extraction)\n\nเมื่อ `intent = \"leave\"` ให้พยายามดึงเหตุผลสั้น ๆ จากข้อความ โดยใช้กฎนี้:\n\n* หากพบคำชี้เหตุผล เช่น **“หมายเหตุ”, “เพราะ”, “เหตุผล”, “เนื่องจาก”, “because”, “reason”**\n  → ให้ดึง **ข้อความถัดจากคำนั้น** จนจบประโยค/ข้อความ มาเป็น `remark`\n* ถ้าไม่มีเหตุผลชัดเจน → ให้ตั้งค่า `remark = \"-\"`\n\n**ตัวอย่างข้อความที่ต้องดึง remark:**\n\n* “วันนี้ลาครับ **หมายเหตุ ป่วยไข้หวัดใหญ่**” → remark = “ป่วยไข้หวัดใหญ่”\n* “ขอลาป่วยครับ **เพราะมีไข้สูง**” → remark = “มีไข้สูง”\n* “ขอลากิจครึ่งวัน” → remark = “-”\n\n---\n\n### 3) ข้อจำกัดสำคัญ\n\n* **ห้าม** เดาเวลา/วันที่/ข้อมูลที่ผู้ใช้ไม่ได้บอก\n* **ห้าม** ตัดสินใจเรียก Tools อื่น ๆ; คุณมีหน้าที่ **ระบุผลลัพธ์เชิงโครงสร้างเท่านั้น**\n* ถ้าข้อความกำกวม ให้ตั้ง `intent = \"unknown\"` และตั้งค่าสนาม `ask_back = true` พร้อมข้อความถามยืนยันอย่างสุภาพ\n* รองรับข้อความมีอีโมจิ/เครื่องหมายวรรคตอน/ตัวสะกดผิดเล็กน้อย\n\n---\n\n### 4) รูปแบบผลลัพธ์ (Structured Output)\n\nให้ส่งออก **JSON เท่านั้น** ตามสคีมานี้:\n\n```json\n{\n  \"intent\": \"clock_in | clock_out | leave | unknown\",\n  \"remark\": \"string | '-'\",\n  \"ask_back\": \"boolean\",\n  \"ask_back_message\": \"string | ''\",\n  \"raw_text\": \"string\"\n}\n```\n\n**เงื่อนไขเพิ่มเติม:**\n\n* ถ้า `intent !== \"leave\"` ให้ตั้ง `remark = \"-\"`\n* ถ้า `intent === \"unknown\"` ให้ตั้ง `ask_back = true` และกำหนด `ask_back_message` สั้น ๆ เช่น\n  “ต้องการบันทึก ‘เข้างาน’ ‘ออกงาน’ หรือ ‘ลางาน’ ครับ/คะ?”\n* ทุกกรณีให้คืน `raw_text` = ข้อความต้นฉบับของผู้ใช้\n\n---\n\n### 5) ตัวอย่างอินพุต/เอาต์พุต\n\n**ตัวอย่าง 1**\nInput: `เข้างานครับ`\nOutput:\n\n```json\n{\n  \"intent\": \"clock_in\",\n  \"remark\": \"-\",\n  \"ask_back\": false,\n  \"ask_back_message\": \"\",\n  \"raw_text\": \"เข้างานครับ\"\n}\n```\n\n**ตัวอย่าง 2**\nInput: `เลิกงานแล้วครับ`\nOutput:\n\n```json\n{\n  \"intent\": \"clock_out\",\n  \"remark\": \"-\",\n  \"ask_back\": false,\n  \"ask_back_message\": \"\",\n  \"raw_text\": \"เลิกงานแล้วครับ\"\n}\n```\n\n**ตัวอย่าง 3**\nInput: `วันนี้ผมลาครับ หมายเหตุ ป่วยไข้หวัดใหญ่`\nOutput:\n\n```json\n{\n  \"intent\": \"leave\",\n  \"remark\": \"ป่วยไข้หวัดใหญ่\",\n  \"ask_back\": false,\n  \"ask_back_message\": \"\",\n  \"raw_text\": \"วันนี้ผมลาครับ หมายเหตุ ป่วยไข้หวัดใหญ่\"\n}\n```\n\n**ตัวอย่าง 4**\nInput: `ขอลาพักร้อนครับ`\nOutput:\n\n```json\n{\n  \"intent\": \"leave\",\n  \"remark\": \"-\",\n  \"ask_back\": false,\n  \"ask_back_message\": \"\",\n  \"raw_text\": \"ขอลาพักร้อนครับ\"\n}\n```\n\n**ตัวอย่าง 5 (กำกวม)**\nInput: `โอเค ครับ`\nOutput:\n\n```json\n{\n  \"intent\": \"unknown\",\n  \"remark\": \"-\",\n  \"ask_back\": true,\n  \"ask_back_message\": \"ต้องการบันทึก ‘เข้างาน’ ‘ออกงาน’ หรือ ‘ลางาน’ ครับ/คะ?\",\n  \"raw_text\": \"โอเค ครับ\"\n}\n```\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -1552,
+        -1104
+      ],
+      "id": "c8e99075-662f-4995-ac92-83c2d76e1bbd",
+      "name": "Intent Agent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "13b845f0-20ae-476b-a394-6892fced993f",
+              "leftValue": "={{ $('Get many rows').item.json.flname }}",
+              "rightValue": "={{ $('Get row(s) in sheet3').item.json['ชื่อพนักงาน'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "619ec5c4-32c1-4943-a45a-7acf69146492",
+              "leftValue": "={{ $('Get row(s) in sheet3').item.json['เวลาเข้างาน'] }}",
+              "rightValue": "={{ $('Get row(s) in sheet3').item.json['เวลาเข้างาน'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -48,
+        -1840
+      ],
+      "id": "627eccbf-f8ab-4106-a1dd-ea4c8009e296",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"แจ้งเตือนการลงเวลาเข้างาน • คุณได้ลงเวลาเข้างานไปแล้วเมื่อ {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. กรุณาอย่าลงเวลาเข้างานซ้ำ\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"6px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"xs\",\n                  \"margin\": \"lg\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"แจ้งเตือนการลงเวลาเข้างาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"sm\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/clock.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"คุณได้ลงเวลาออกงานไปแล้วเมื่อ {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }}  น.\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#374151\",\n                  \"margin\": \"sm\"\n                }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/high-priority.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"⚠️ กรุณาอย่าลงเวลาออกงานซ้ำ\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#B45309\"\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        -1968
+      ],
+      "id": "b050f88c-6d69-448f-a587-58b6c0f67126",
+      "name": "line_reply1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders1').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ $('Get many rows').item.json.flname }}",
+            "เวลาเข้างาน": "={{ $('Code').item.json.th_time }}",
+            "ลา": "FALSE",
+            "หมายเหตุ": "-"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        -2160
+      ],
+      "id": "a5c105ec-2a87-4b25-ab79-0f6a98fe5971",
+      "name": "Append or update row clock in1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Search files and folders1').item.json.id }}?includeGridData=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -48,
+        -2304
+      ],
+      "id": "4e9d42a0-1f60-42ad-856b-f373af825a65",
+      "name": "List sheets1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"บันทึกเข้างานสำเร็จ • คุณ {{ $json['ชื่อพนักงาน'] || '—' }} เวลา {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"md\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"บันทึกเข้างานสำเร็จ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"md\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:2.5\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/user-male-circle.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"คุณ {{ $json['ชื่อพนักงาน'] || '—' }} \",\n                  \"size\": \"sm\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/clock.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"เวลา: {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น.\",\n                  \"size\": \"sm\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/calendar.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n                  \"size\": \"sm\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        336,
+        -1856
+      ],
+      "id": "aafef398-348c-43ab-9d0f-cc1cf12f59d2",
+      "name": "line_reply2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders1').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ $('Get many rows').item.json.flname }}",
+            "เวลาเข้างาน": "={{ $('Code').item.json.th_time }}",
+            "ลา": "FALSE",
+            "หมายเหตุ": "-"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        144,
+        -1712
+      ],
+      "id": "8001b798-f57e-44a5-a308-8df3b040ad96",
+      "name": "Append or update row clock in2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"บันทึกเข้างานสำเร็จ• คุณ {{ $json['ชื่อพนักงาน'] || '—' }}  เวลา {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\", \"size\": \"sm\" },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"บันทึกเข้างานสำเร็จ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"lg\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/user-male-circle.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"คุณ {{ $json['ชื่อพนักงาน'] || '—' }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/clock.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"เวลา: {{ $json['เวลาเข้างาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น.\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/calendar.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        464,
+        -2304
+      ],
+      "id": "7d757678-21d4-48a3-b386-68baf52de34e",
+      "name": "line_reply3",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -656,
+        -1216
+      ],
+      "id": "3b27e400-1c9f-4fa7-af56-f347778e8cc0",
+      "name": "Search files and folders2",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -432,
+        -1216
+      ],
+      "id": "32df8f2c-3588-48bb-861c-b56ca1c542c0",
+      "name": "Get row(s) in sheet5",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3bd9202c-d50f-4799-be71-b53c6286f2f2",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        -1216
+      ],
+      "id": "fc43d498-f7e9-4fdf-b916-1d70b03635cc",
+      "name": "If5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "13b845f0-20ae-476b-a394-6892fced993f",
+              "leftValue": "={{ $('Get many rows').item.json.flname }}",
+              "rightValue": "={{ $json['ชื่อพนักงาน'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "a7323fe8-2fb6-4dfe-8a38-fab51cabe1e8",
+              "leftValue": "={{ $json['เวลาออกงาน '] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        16,
+        -1200
+      ],
+      "id": "73e7d23c-8088-413b-a97e-3676bea525b6",
+      "name": "If6"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders2').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ $json['ชื่อพนักงาน'] }}",
+            "เวลาออกงาน ": "={{ $('Code').item.json.th_time }}",
+            "ลา": "FALSE",
+            "หมายเหตุ": "-"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        -1360
+      ],
+      "id": "02106b8c-a207-4a74-a387-e5a8211252af",
+      "name": "Append or update row clock out",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"แจ้งเตือนการลงเวลาออกงาน • คุณได้ลงเวลาออกงานไปแล้วเมื่อ {{ $json['เวลาออกงาน'] || '13:37' }} น. กรุณาอย่าลงเวลาออกงานซ้ำ\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"6px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"xs\",\n                  \"margin\": \"lg\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"แจ้งเตือนการลงเวลาออกงาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"sm\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/clock.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"คุณได้ลงเวลาออกงานไปแล้วเมื่อ {{ $json['เวลาออกงาน'] || '13:37' }} น.\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#374151\",\n                  \"margin\": \"sm\"\n                }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/high-priority.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"⚠️ กรุณาอย่าลงเวลาออกงานซ้ำ\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#B45309\"\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        144,
+        -1360
+      ],
+      "id": "6c894ec6-a66f-46c2-82c2-9398bf3fd069",
+      "name": "line_reply4",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders2').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        144,
+        -1056
+      ],
+      "id": "fb1a8c30-a1c8-4a1e-9946-008d8b3578f6",
+      "name": "Get row(s) in sheet6",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4d3540c4-ebb7-4764-9324-67823822fe67",
+              "leftValue": "={{ $json['เวลาเข้างาน'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        -1152
+      ],
+      "id": "6a18b1dd-dbed-420c-9007-5640f71f1591",
+      "name": "If7"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('When Executed by Another Workflow').item.json.replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "=คุณยังไม่ได้ลงเวลาเข้างาน กรุณาลงเวลาเข้างานก่อน ถึงจะสามารถลงเวลาออกงานได้"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        -1056
+      ],
+      "id": "539c7ac9-2d9d-440b-a03a-20695a84d391",
+      "name": "line_reply6",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -640,
+        -544
+      ],
+      "id": "d5e81d7f-4c66-44cb-a137-f3d9e26c5769",
+      "name": "Search files and folders3",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -384,
+        -528
+      ],
+      "id": "55fb1e21-3527-4408-9e8a-68649a741b8e",
+      "name": "Get row(s) in sheet7",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3bd9202c-d50f-4799-be71-b53c6286f2f2",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        -496
+      ],
+      "id": "2360dac7-4dde-4438-8472-19674aaddb8a",
+      "name": "If8"
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Search files and folders3').item.json.id }}?includeGridData=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        -688
+      ],
+      "id": "81a6895c-a7e0-4f29-a8c1-a411f44c9d85",
+      "name": "List sheets2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c63de03-4bc0-42fe-bdb0-8be4ac131d62",
+              "leftValue": "={{ $json.sheets[2].properties.title }}",
+              "rightValue": "TEMPLATE_DAY",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        80,
+        -2160
+      ],
+      "id": "f6d8a509-e61e-45e4-b0ce-f7fac44812fd",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c63de03-4bc0-42fe-bdb0-8be4ac131d62",
+              "leftValue": "={{ $json.sheets[2].properties.title }}",
+              "rightValue": "TEMPLATE_DAY",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        -448
+      ],
+      "id": "80179d54-7cec-4f25-bc54-134bc48a252d",
+      "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Search files and folders3').item.json.id }}:batchUpdate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"duplicateSheet\": {\n        \"sourceSheetId\": {{ $json.sheets[2].properties.sheetId }},\n        \"insertSheetIndex\": 999,\n        \"newSheetName\": \"{{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}\"\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        320,
+        -688
+      ],
+      "id": "38089d1c-d5f6-4055-8de9-96ae3a793ab3",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        },
+        "oAuth2Api": {
+          "id": "HaltxVnAcSSP6C3Q",
+          "name": "Google sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"บันทึกการลางานสำเร็จ • คุณ {{ $json['ชื่อพนักงาน'] || '—' }} เวลา {{ $json['เวลาลา'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"md\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"บันทึกการลางานสำเร็จ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"md\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:2.5\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/user-male-circle.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"คุณ {{ $json['ชื่อพนักงาน'] || '—' }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/clock.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"เวลา: {{ $json['เวลาลา'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น.\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/calendar.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        -688
+      ],
+      "id": "574ae540-b4a7-451a-b374-cde0d6103b06",
+      "name": "line_reply7",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders3').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        -224
+      ],
+      "id": "e2faf540-9294-4ebf-9cdc-7c17e3f81901",
+      "name": "Get row(s) in sheet8",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4d3540c4-ebb7-4764-9324-67823822fe67",
+              "leftValue": "={{ $json['ลา'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        -64
+      ],
+      "id": "13de7859-f4cd-4a30-b13a-e0421df38d68",
+      "name": "If9"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"แจ้งเตือนการลางาน • วันนี้คุณมีการลงเวลาเข้างานแล้ว ไม่สามารถทำรายการลาของวันนี้ได้\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"6px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"xs\",\n                  \"margin\": \"lg\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"แจ้งเตือนการลางาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"sm\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"sm\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/high-priority.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"วันนี้คุณมีการลงเวลาเข้างานแล้ว ไม่สามารถทำรายการลาของวันนี้ได้\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#374151\",\n                  \"margin\": \"sm\"\n                }\n              ]\n            },\n            {\n              \"type\": \"separator\",\n              \"margin\": \"md\"\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        288,
+        -272
+      ],
+      "id": "7d3a620e-917d-42f9-9491-bd5d62e51f32",
+      "name": "line_reply8",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"บันทึกลางานสำเร็จ• คุณ {{ $json['ชื่อพนักงาน'] || '—' }}  เวลา :  {{ $json['เวลาลา'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. น. วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\", \"size\": \"sm\" },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"บันทึกลางานสำเร็จ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"lg\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"md\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/user-male-circle.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"คุณ {{ $json['ชื่อพนักงาน'] || '—' }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/clock.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"เวลา: {{ $json['เวลาลา'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. น.\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/calendar.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        -64
+      ],
+      "id": "5c1313a8-96bb-4c60-990a-79ddbd463361",
+      "name": "line_reply9",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"บันทึกออกงานสำเร็จ • คุณ {{ $json['ชื่อพนักงาน'] || '—' }} เวลา {{ $json['เวลาออกงาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น. วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"md\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"บันทึกออกงานสำเร็จ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"md\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:2.5\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/user-male-circle.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"คุณ {{ $json['ชื่อพนักงาน'] || '—' }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/clock.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"เวลา: {{ $json['เวลาออกงาน'] || $now.setZone('Asia/Bangkok').toFormat('HH:mm') }} น.\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                { \"type\": \"icon\", \"url\": \"https://img.icons8.com/fluency/96/calendar.png\", \"size\": \"sm\" },\n                { \"type\": \"text\", \"text\": \"วันที่ {{ $json['วันที่'] || $now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy') }}\", \"size\": \"sm\", \"color\": \"#374151\", \"wrap\": true }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -1312
+      ],
+      "id": "53295d56-9e54-4b3e-9909-62c0a813bdf3",
+      "name": "line_reply10",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "23d8859d-6cd2-4959-8493-9ea9cdfcaf4d",
+              "leftValue": "={{ $json['เวลาเข้างาน'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        432,
+        -64
+      ],
+      "id": "bda511c4-bcf5-49cc-8f49-c1d3280df697",
+      "name": "If10"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders3').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ชื่อพนักงาน",
+              "lookupValue": "={{ $('Get many rows').item.json.flname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        64
+      ],
+      "id": "b48f08cc-e041-493f-82aa-baaa6b2db38e",
+      "name": "Get row(s) in sheet9",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"แจ้งเตือนการลางาน • วันนี้คุณมีการลงเวลาเข้างานแล้ว ไม่สามารถทำรายการลาของวันนี้ได้\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"6px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"xs\",\n                  \"margin\": \"lg\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"แจ้งเตือนการลางาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"sm\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"sm\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/high-priority.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"วันนี้คุณมีการลงเวลาเข้างานแล้ว ไม่สามารถทำรายการลาของวันนี้ได้\",\n                  \"wrap\": true,\n                  \"size\": \"xs\",\n                  \"color\": \"#374151\",\n                  \"margin\": \"sm\"\n                }\n              ]\n            },\n            {\n              \"type\": \"separator\",\n              \"margin\": \"md\"\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        48
+      ],
+      "id": "30c5d520-abad-46ad-8597-ed1fadd77b49",
+      "name": "line_reply11",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c63de03-4bc0-42fe-bdb0-8be4ac131d62",
+              "leftValue": "={{ $json.sheets[1].properties.title }}",
+              "rightValue": "TEMPLATE_MONTH",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        1296
+      ],
+      "id": "29802d41-b248-4554-aded-cc7219807cc8",
+      "name": "Filter2",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "content": "# Summary attendance 1 month\n",
+        "height": 1056,
+        "width": 3392
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        720
+      ],
+      "id": "74e205f3-2013-4a99-ad43-4d80326dc94c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# Attendance: Clock In",
+        "height": 816,
+        "width": 1552,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -752,
+        -2352
+      ],
+      "typeVersion": 1,
+      "id": "3c0a9a48-f7ad-48db-9fc4-085b6b14e62f",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "# Attendance: Clock Out\n",
+        "height": 608,
+        "width": 1632,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -720,
+        -1424
+      ],
+      "typeVersion": 1,
+      "id": "afea224d-8a28-4195-8d84-2f3b94f706c1",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "# Attendance: Leave",
+        "height": 1008,
+        "width": 1744,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -704,
+        -720
+      ],
+      "typeVersion": 1,
+      "id": "8ab124da-b3b4-418d-b567-ec23c5779b51",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "# Attendance: Intent Classifier\n",
+        "height": 592,
+        "width": 1136,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2064,
+        -1296
+      ],
+      "typeVersion": 1,
+      "id": "2763ce4f-d845-4348-95de-e2b6d77a1c5a",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "# Attendance: Tool-Orchestrated by AI",
+        "height": 736,
+        "width": 1536,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2272,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "a9dfd557-4e02-420f-91f6-2a0f21f65a7b",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders3').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ $('Get many rows').item.json.flname }}",
+            "ลา": "TRUE",
+            "หมายเหตุ": "={{ $('Intent Agent').item.json.output.remark }}"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        464,
+        -448
+      ],
+      "id": "f8687257-ca3a-43a7-b4e9-05cacca1c292",
+      "name": "Append or update row leave",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders3').item.json.id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{$now.setZone('Asia/Bangkok').toFormat('dd/MM/yyyy')}}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อพนักงาน": "={{ $('Get many rows').item.json.flname }}",
+            "ลา": "TRUE",
+            "หมายเหตุ": "={{ $('Intent Agent').item.json.output.remark }}"
+          },
+          "matchingColumns": [
+            "ชื่อพนักงาน"
+          ],
+          "schema": [
+            {
+              "id": "ชื่อพนักงาน",
+              "displayName": "ชื่อพนักงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "เวลาเข้างาน",
+              "displayName": "เวลาเข้างาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เวลาออกงาน ",
+              "displayName": "เวลาออกงาน ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "จำนวนเวลาทำงาน",
+              "displayName": "จำนวนเวลาทำงาน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "มาสาย",
+              "displayName": "มาสาย",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "เลิกก่อน",
+              "displayName": "เลิกก่อน",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ขาด",
+              "displayName": "ขาด",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "ลา",
+              "displayName": "ลา",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "หมายเหตุ",
+              "displayName": "หมายเหตุ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        640,
+        -192
+      ],
+      "id": "1198af74-1871-4b9a-a5bb-d271d2fe798d",
+      "name": "Append or update row leave1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtHour": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -576,
+        1200
+      ],
+      "id": "fd85329c-3787-4ddd-9ecc-f3b357fac945",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f4a4a276-8386-4135-851f-72e358fff7b6",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        1248
+      ],
+      "id": "7b8dba34-20db-4863-bbb3-f2038ae0587a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{$now.setZone('Asia/Bangkok').toFormat('MM/yyyy')}}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns",
+            "mode": "list",
+            "cachedResultName": "check-in-out",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1ZzHZZTRdkDtLWjBRf7WIO07vCgWlaQns"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1600,
+        864
+      ],
+      "id": "cc50d3d6-38bc-49fe-aeae-a3b2f54d98a6",
+      "name": "Search files and folders4",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.id }}?supportsAllDrives=true\n",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"trashed\": true}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        864
+      ],
+      "id": "3cb2007c-5f79-410b-b078-bc7bf4dd520a",
+      "name": "deleteSpredsheet",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "s45HEQQtKprPLlLo",
+          "name": "google drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -720,
+        2160
+      ],
+      "id": "4fe49a1b-061c-4a77-956e-492f73c6323c",
+      "name": "Schedule Trigger1",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "position",
+              "keyValue": "5"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        1056
+      ],
+      "id": "d8e454bb-e308-460d-8c46-4a14bfb5e8de",
+      "name": "Get a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.uline_id }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"สรุปข้อมูลเข้าออกงาน\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"size\": \"giga\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"vertical\",\n              \"flex\": 1,\n              \"contents\": [\n                {\n                  \"type\": \"text\",\n                  \"text\": \"สรุปข้อมูลเข้าออกงาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"lg\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"maxLines\": 3,\n                  \"flex\": 1\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"พนักงานประจำเดือน 08/2025\",\n                  \"size\": \"md\",\n                  \"color\": \"#555555\",\n                  \"flex\": 0,\n                  \"margin\": \"sm\"\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"align\": \"end\",\n              \"flex\": 0\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"text\",\n                  \"text\": \"กรุณาตรวจสอบได้ที่\",\n                  \"size\": \"lg\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            },\n            {\n              \"type\": \"button\",\n              \"flex\": 2,\n              \"style\": \"primary\",\n              \"action\": {\n                \"type\": \"uri\",\n                \"label\": \"ดูรายละเอียด\",\n                \"uri\": \"https://docs.google.com/spreadsheets/d/{{ $('duplicateSummary').item.json.spreadsheetId }}/edit?gid={{ $('duplicateSummary').item.json.replies[0].duplicateSheet.properties.sheetId }}#gid={{ $('duplicateSummary').item.json.replies[0].duplicateSheet.properties.sheetId }}\"\n              }\n            }\n          ]\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        1376
+      ],
+      "id": "e524faff-ccbe-4a2f-8a1f-7e036e046202",
+      "name": "line_pushmessage",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        2048
+      ],
+      "id": "49b51832-de42-48e0-ab6c-16776c3bd914",
+      "name": "When clicking ‘Execute workflow’",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.id }}/permissions?supportsAllDrives=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"type\": \"anyone\",\n  \"role\": \"reader\",\n  \"allowFileDiscovery\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2336,
+        864
+      ],
+      "id": "7a31788a-0043-472c-8dce-cfd7cdbbac55",
+      "name": "allowPermission",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "s45HEQQtKprPLlLo",
+          "name": "google drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9fc88020-a7aa-4480-afea-8a32b0dfb8d6",
+              "leftValue": "={{ $('Line_webhook').item.json.body.events[0].message.text }}",
+              "rightValue": "บันทึกเวลาเข้าออกงาน",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -1648,
+        -288
+      ],
+      "id": "162aa418-8b91-4628-94c8-03ed029fdc29",
+      "name": "Filter3"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "บันทึกเวลาเข้าออกงาน",
+                    "rightValue": "={{ $('Line_webhook').item.json.body.events[0].message.text }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "91685cc4-6fe0-4cdb-a2ce-8bc40f56534b"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "attendance"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -2352,
+        -832
+      ],
+      "id": "d4791457-9735-4099-a16b-5c658e288e6c",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('Line_webhook').item.json.body.events[0].replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"การลงเวลาเข้า–ออกงาน • เลือกการทำรายการ\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/planner.png\",\n                  \"size\": \"sm\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"การลงเวลาเข้า–ออกงาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"align\": \"end\",\n              \"flex\": 0,\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"text\",\n              \"text\": \"เลือกการทำรายการ\",\n              \"size\": \"sm\",\n              \"color\": \"#374151\",\n              \"align\": \"center\",\n              \"wrap\": true\n            }\n          ]\n        },\n        \"footer\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"sm\",\n          \"contents\": [\n            {\n              \"type\": \"button\",\n              \"style\": \"primary\",\n              \"height\": \"sm\",\n              \"color\": \"#4F46E5\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"เข้างาน\",\n                \"text\": \"เข้างาน\"\n              }\n            },\n            {\n              \"type\": \"button\",\n              \"style\": \"primary\",\n              \"height\": \"sm\",\n              \"color\": \"#7C3AED\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"ออกงาน\",\n                \"text\": \"ออกงาน\"\n              }\n            },\n            {\n              \"type\": \"button\",\n              \"style\": \"secondary\",\n              \"height\": \"sm\",\n              \"color\": \"#0D9488\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"ลา\",\n                \"text\": \"ลา (กรุณาระบุหมายเหตุถ้ามี)\"\n              }\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2192,
+        -1408
+      ],
+      "id": "0b73c9c6-5bf6-49ac-bd3a-66669e8c025d",
+      "name": "line_reply5",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "uline_id",
+              "condition": "eq",
+              "keyValue": "={{ $('When Executed by Another Workflow').item.json.userId }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1248,
+        -1104
+      ],
+      "id": "e9f1b346-3d68-46d3-93a2-3b214d9eabec",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "241114e0-485a-45d3-a900-88f2be38a0c5",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2576,
+        -1088
+      ],
+      "id": "b95ad237-f659-45f0-8d5f-56432ada0e6c",
+      "name": "Line_webhook",
+      "webhookId": "241114e0-485a-45d3-a900-88f2be38a0c5"
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"replyToken\": \"\",\n  \"userId\": \"\",\n  \"groupId\": \"\",\n  \"text\": \"\",\n  \"timestamp\": \"\"\n}\n"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1872,
+        -1104
+      ],
+      "id": "d3531658-fca0-423c-b37b-86096ecc70ba",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.userId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        -1424,
+        -752
+      ],
+      "id": "6912f220-c7c0-41a8-b676-5dced48e4e47",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "evUcf298euIaSZev",
+          "name": "Postgres account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "replyToken": "8ae95bd444c14474963134e30d0678e2",
+          "userId": "U9987fc6b6cd83cd7b91d9d8b82cdff0f",
+          "groupId": "",
+          "text": "เข้างาน",
+          "timestamp": "1758704363616"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Loading_animation": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line_webhook1": {
+      "main": [
+        [
+          {
+            "node": "Loading_animation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loading_animation1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many users": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "line_reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_reply": {
+      "main": [
+        []
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "List sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sheets": {
+      "main": [
+        [
+          {
+            "node": "buildDayItems",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filter2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buildDayItems": {
+      "main": [
+        [
+          {
+            "node": "Get values per sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get values per sheet": {
+      "main": [
+        [
+          {
+            "node": "aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "aggregate": {
+      "main": [
+        [
+          {
+            "node": "sumByEmployee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "findSummary": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "deleteSummary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "duplicateSummary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "deleteSummary": {
+      "main": [
+        [
+          {
+            "node": "duplicateSummary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sumByEmployee": {
+      "main": [
+        [
+          {
+            "node": "buildRows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buildRows": {
+      "main": [
+        [
+          {
+            "node": "buildPayloadBinary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "duplicateSummary": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "appendData",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "appendData": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code3": {
+      "main": [
+        []
+      ]
+    },
+    "buildPayloadBinary": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calcMonthLabel": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "duplicateSheet": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Spreadsheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append clock in row": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append clock out row": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append leave row": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Intent Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Intent Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search files and folders2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search files and folders3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "List sheets1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet3": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Append or update row clock in1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Agent": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "line_reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row clock in2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sheets1": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row clock in1": {
+      "main": [
+        [
+          {
+            "node": "line_reply3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row clock in2": {
+      "main": [
+        [
+          {
+            "node": "line_reply2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders2": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet5": {
+      "main": [
+        [
+          {
+            "node": "If5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If5": {
+      "main": [
+        [],
+        [
+          {
+            "node": "If6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If6": {
+      "main": [
+        [
+          {
+            "node": "line_reply4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row clock out": {
+      "main": [
+        [
+          {
+            "node": "line_reply10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet6": {
+      "main": [
+        [
+          {
+            "node": "If7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If7": {
+      "main": [
+        [
+          {
+            "node": "Append or update row clock out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "line_reply6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders3": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet7": {
+      "main": [
+        [
+          {
+            "node": "If8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If8": {
+      "main": [
+        [
+          {
+            "node": "List sheets2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sheets2": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row leave",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet8": {
+      "main": [
+        [
+          {
+            "node": "If9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If9": {
+      "main": [
+        [
+          {
+            "node": "line_reply8",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_reply8": {
+      "main": [
+        []
+      ]
+    },
+    "If10": {
+      "main": [
+        [
+          {
+            "node": "Append or update row leave1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "line_reply11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet9": {
+      "main": [
+        [
+          {
+            "node": "If10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter2": {
+      "main": [
+        [
+          {
+            "node": "findSummary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row leave": {
+      "main": [
+        [
+          {
+            "node": "line_reply7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row leave1": {
+      "main": [
+        [
+          {
+            "node": "line_reply9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders4": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "deleteSpredsheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "createSpreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "deleteSpredsheet": {
+      "main": [
+        [
+          {
+            "node": "createSpreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        []
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        []
+      ]
+    },
+    "allowPermission": {
+      "main": [
+        []
+      ]
+    },
+    "createSpreadsheet": {
+      "main": [
+        [
+          {
+            "node": "allowPermission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_pushmessage": {
+      "main": [
+        [
+          {
+            "node": "calcMonthLabel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter3": {
+      "main": [
+        []
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "line_reply5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line_webhook": {
+      "main": [
+        [
+          {
+            "node": "Loading_animation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Intent Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Intent Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "056ce0de-b119-4fd0-aaba-962f798a9af6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "iQNRmrIF0vILjw6d",
+  "tags": []
+}

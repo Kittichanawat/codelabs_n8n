@@ -1,0 +1,312 @@
+{
+  "name": "meeting_frontend",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fc963919-2417-4225-990b-01c2b6f2d78c",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -240,
+        -32
+      ],
+      "id": "738b93ba-010e-4a4d-a0f3-767bb74a22c9",
+      "name": "Webhook",
+      "webhookId": "fc963919-2417-4225-990b-01c2b6f2d78c"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  summary: $('Webhook').first().json.body.summary,\n  description: $('Webhook').first().json.body.description,\n  start: {\n    dateTime: $('Webhook').first().json.body.start,\n    timeZone: $json.body.calendarEvent.start.timeZone,\n  },\n  end: {\n    dateTime: $json.body.calendarEvent.end.dateTime,\n    timeZone: $json.body.calendarEvent.end.timeZone,\n  },\n  attendees: $json.body.calendarEvent.attendees.map(a => ({\n    email: a.email\n  }))\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        32
+      ],
+      "id": "4de5f905-7515-44b7-add0-691792bde983",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"summary\": \"{{ $('Webhook').item.json.body.calendarEvent.summary }}\",\n  \"description\": \"{{ $('Webhook').item.json.body.calendarEvent.description }}\",\n  \"start\": {\n    \"dateTime\": \"{{ $('Webhook').item.json.body.calendarEvent.start.dateTime }}\",\n    \"timeZone\": \"{{ $('Webhook').item.json.body.calendarEvent.end.timeZone }}\"\n  },\n  \"end\": {\n    \"dateTime\": \"{{ $('Webhook').item.json.body.calendarEvent.end.dateTime }}\",\n    \"timeZone\": \"{{ $('Webhook').item.json.body.calendarEvent.end.timeZone }}\"\n  },\n  \"attendees\":{{ JSON.stringify($json.attendees) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        32
+      ],
+      "id": "55f4d537-b1fb-4620-8aca-bf71b8e6ea66",
+      "name": "Google calendar",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "0AqaT8GHfXuzLMNj",
+          "name": "Google calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.events[0].message.text }}",
+                    "rightValue": "#สร้างการประชุม",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b09a06d7-2322-490d-9abb-40345bf3bdeb"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "meeting_link"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -48,
+        -32
+      ],
+      "id": "75716962-7104-437d-bc1d-7bd2224e45cc",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $('Webhook').item.json.body.events[0].source.groupId }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"#สร้างการประชุม\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"size\": \"giga\",\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"vertical\",\n              \"contents\": [\n                {\n                  \"type\": \"box\",\n                  \"layout\": \"horizontal\",\n                  \"contents\": [\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"#สร้างการประชุม\",\n                      \"size\": \"xl\",\n                      \"weight\": \"bold\",\n                      \"color\": \"#1F7A8C\",\n                      \"wrap\": true\n                    },\n                    {\n                      \"type\": \"image\",\n                      \"url\": \"https://cdn-icons-png.flaticon.com/512/747/747310.png\",\n                      \"size\": \"40px\",\n                      \"margin\": \"md\"\n                    }\n                  ]\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"กดปุ่มด้านล่างเพื่อสร้างการประชุมใหม่\",\n                  \"size\": \"sm\",\n                  \"color\": \"#333333\",\n                  \"margin\": \"md\",\n                  \"wrap\": true\n                }\n              ],\n              \"paddingAll\": \"20px\",\n              \"backgroundColor\": \"#D8F3E4\",\n              \"cornerRadius\": \"md\"\n            }\n          ]\n        },\n        \"footer\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"contents\": [\n            {\n              \"type\": \"button\",\n              \"action\": {\n                \"type\": \"uri\",\n                \"label\": \"สร้างการประชุม\",\n                \"uri\": \"https://lineliff-nextjs.vercel.app/meeting\"\n              },\n              \"style\": \"primary\",\n              \"color\": \"#76D7C4\",\n              \"height\": \"sm\"\n            }\n          ],\n          \"paddingAll\": \"20px\",\n          \"paddingTop\": \"10px\",\n          \"spacing\": \"sm\"\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        176,
+        -192
+      ],
+      "id": "6ce248c1-fb07-4732-bb84-e9cdbcad24e6",
+      "name": "line_pushmessage1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"C39f2e154f234db461dff54a95a4ace1b\", \n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"{{ $json.summary }}\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"size\": \"giga\",\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"horizontal\",\n              \"contents\": [\n                {\n                  \"type\": \"box\",\n                  \"layout\": \"vertical\",\n                  \"contents\": [\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"{{ $json.summary }}\",\n                      \"size\": \"xl\",\n                      \"weight\": \"bold\",\n                      \"color\": \"#333333\",\n                      \"wrap\": true\n                    },\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"25 ก.ย. | 10:00 - 11:30\",\n                      \"size\": \"xxl\",\n                      \"weight\": \"bold\",\n                      \"color\": \"#333333\",\n                      \"margin\": \"sm\",\n                      \"adjustMode\": \"shrink-to-fit\"\n                    },\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"{{ $json.description }}\",\n                      \"size\": \"sm\",\n                      \"color\": \"#aaaaaa\",\n                      \"margin\": \"md\",\n                      \"wrap\": true\n                    }\n                  ],\n                  \"flex\": 2\n                },\n                {\n                  \"type\": \"box\",\n                  \"layout\": \"vertical\",\n                  \"contents\": [\n                    {\n                      \"type\": \"image\",\n                      \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n                      \"size\": \"full\",\n                      \"aspectRatio\": \"1:1\",\n                      \"aspectMode\": \"fit\"\n                    }\n                  ],\n                  \"flex\": 1,\n                  \"paddingAll\": \"10px\"\n                }\n              ],\n              \"paddingAll\": \"20px\",\n              \"backgroundColor\": \"#D8F3E4\",\n              \"cornerRadius\": \"md\"\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"vertical\",\n              \"contents\": [\n                {\n                  \"type\": \"text\",\n                  \"text\": \"ผู้เข้าร่วมประชุม\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"align\": \"center\",\n                  \"margin\": \"lg\",\n                  \"color\": \"#555555\"\n                },\n                {\n                  \"type\": \"separator\",\n                  \"margin\": \"md\",\n                  \"color\": \"#eeeeee\"\n                },\n                {\n                  \"type\": \"box\",\n                  \"layout\": \"vertical\",\n                  \"contents\": [\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"👑 คุณสมศักดิ์ (ผู้จัดการ)\",\n                      \"size\": \"md\",\n                      \"color\": \"#555555\"\n                    },\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"@สุดา (ดีไซเนอร์)\",\n                      \"size\": \"md\",\n                      \"color\": \"#555555\"\n                    },\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"@สมชาย (โปรแกรมเมอร์)\",\n                      \"size\": \"md\",\n                      \"color\": \"#555555\"\n                    },\n                    {\n                      \"type\": \"text\",\n                      \"text\": \"@มานี (การตลาด)\",\n                      \"size\": \"md\",\n                      \"color\": \"#555555\"\n                    }\n                  ],\n                  \"spacing\": \"md\",\n                  \"margin\": \"lg\"\n                }\n              ],\n              \"paddingAll\": \"20px\",\n              \"paddingTop\": \"0px\"\n            }\n          ],\n          \"spacing\": \"lg\"\n        },\n        \"footer\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"contents\": [\n            {\n              \"type\": \"button\",\n              \"action\": {\n                \"type\": \"uri\",\n                \"label\": \"เข้าร่วมประชุม (Meet)\",\n                \"uri\": \"https://meet.google.com/xyz-abc-def\"\n              },\n              \"style\": \"primary\",\n              \"color\": \"#76D7C4\",\n              \"height\": \"sm\"\n            },\n            {\n              \"type\": \"button\",\n              \"action\": {\n                \"type\": \"uri\",\n                \"label\": \"เปิดใน Google Calendar\",\n                \"uri\": \"https://calendar.google.com/calendar\"\n              },\n              \"style\": \"link\",\n              \"height\": \"sm\",\n              \"color\": \"#6C63FF\"\n            }\n          ],\n          \"paddingAll\": \"20px\",\n          \"paddingTop\": \"10px\",\n          \"spacing\": \"sm\"\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -144,
+        208
+      ],
+      "id": "14b8463b-f3e3-43b0-a30e-d488338b9f80",
+      "name": "line_pushmessage",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://lineliff-nextjs.vercel.app/api/groupId",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"groupId\": \"{{ $('Webhook').item.json.body.events[0].source.groupId }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        384,
+        -192
+      ],
+      "id": "82605469-4fe1-4490-a737-32d778ee7988",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://lineliff-nextjs.vercel.app/api/meeting",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"success\": true,\n  \"calendarLink\": \"https://calendar.google.com/event?eid=xxxx\",\n  \"eventId\": \"abcd1234\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        -208
+      ],
+      "id": "387728d1-1aca-431f-8418-8e0d317ba283",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"calendarLink\": \"{{ $('Google calendar').item.json.htmlLink }}\",\n  \"eventId\": \"{{ $('Google calendar').item.json.id }}\",\n  \"summary\": \"{{ $('Google calendar').item.json.summary }}\",\n  \"description\": \"{{ $('Google calendar').item.json.description }}\",\n  \"startDate\": \"{{ $json.startDate }}\",\n  \"startTime\": \"{{ $json.startTime }}\",\n  \"endDate\": \"{{ $json.endDate }}\",\n  \"endTime\": \"{{ $json.endTime }}\"\n \n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        848,
+        32
+      ],
+      "id": "3363e3be-6317-4fca-af33-6c052d2f89ac",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $json;\n\n// 🟣 ฟังก์ชันแยก \"วันที่\" และ \"เวลา\" พร้อม timezone Asia/Bangkok\nfunction splitThaiDate(dateStr) {\n  const date = new Date(dateStr);\n\n  const optionsDate = { \n    year: \"numeric\", \n    month: \"long\", \n    day: \"numeric\", \n    timeZone: \"Asia/Bangkok\" \n  };\n\n  const optionsTime = { \n    hour: \"2-digit\", \n    minute: \"2-digit\", \n    hour12: false, \n    timeZone: \"Asia/Bangkok\" \n  };\n\n  return {\n    date: date.toLocaleDateString(\"th-TH\", optionsDate),  // เช่น \"20 กันยายน 2568\"\n    time: date.toLocaleTimeString(\"th-TH\", optionsTime).replace(\":\", \".\") + \" น.\" // เช่น \"20.00 น.\"\n  };\n}\n\n// 🟣 แปลง start และ end\nconst start = splitThaiDate(item.start.dateTime);\nconst end = splitThaiDate(item.end.dateTime);\n\n// 🟣 ส่งออกใหม่\nreturn [\n  {\n    json: {\n      summary: item.summary,\n      description: item.description,\n      startDate: start.date,\n      startTime: start.time,\n      endDate: end.date,\n      endTime: end.time,\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        32
+      ],
+      "id": "b0e624a8-a6d7-46cb-ac78-c34de2a3b6f9",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Google calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google calendar": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_pushmessage1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "abd2c946-6b6e-487a-b8ea-8f7e403fbe03",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "aG3FvibqSdOsXZFf",
+  "tags": []
+}

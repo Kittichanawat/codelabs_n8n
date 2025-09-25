@@ -1,0 +1,736 @@
+{
+  "name": "line_meeting",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "timeMin": "={{ $json.timeMin }}",
+        "timeMax": "={{ $json.timeMax }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -992,
+        -240
+      ],
+      "id": "34436573-77bc-4ac2-9d90-74090b2e3814",
+      "name": "Get many events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "height": 640,
+        "width": 1860
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1200,
+        -2384
+      ],
+      "id": "b0ad6552-ea22-4af4-b45b-c5728375cb95",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "options": {
+          "systemMessage": "=คุณคือระบบแจ้งเตือนการประชุมผ่าน LINE\n\n1. คุณจะได้รับข้อมูลผู้เข้าร่วมประชุมในรูปแบบ:\n   - email : {{ $json.email }}\n   - ชื่อนามสกุล: {{ $json.flname }}\n  \n   - กำหนดการประชุม: เวลา {{ $('conv_times').item.json.human_time_range }}\n   - เวลาที่เหลือ: {{ $('filter_times').item.json.message }}\n\n\n\nตอบกลับดังนี้้\n\n  แจ้งเตือน: คุณ {{ $json.flname }}  มีกำหนดการ {{ $('conv_times').item.json.summary }} {{ $('conv_times').item.json.human_time_range }} {{ $('filter_times').item.json.message }} กรุณาเตรียมตัวให้พร้อมค่ะ 🚀\n\n\n\nให้ตอบด้วยคำสุภาพและเป็นมิตรและใส่ emoji เพื่อความสวยงาม "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -240
+      ],
+      "id": "8e11206a-c465-440a-8f17-5420cfce7936",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -16
+      ],
+      "id": "1131b067-588e-470a-b9a7-f0f31de06f3a",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "=email",
+              "condition": "eq",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -240
+      ],
+      "id": "c86ffbfe-0dc6-45f2-a9b5-bedf193897df",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1440,
+        -240
+      ],
+      "id": "2974b911-c874-44bc-b683-69f1d517f94d",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst in15Min = new Date(now.getTime() + 15 * 60 * 1000);\n\nreturn [{\n  json: {\n    timeMin: now.toISOString(),\n    timeMax: in15Min.toISOString()\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        -240
+      ],
+      "id": "58f4f88d-64c2-4877-b762-18f297de0d51",
+      "name": "check_time"
+    },
+    {
+      "parameters": {
+        "jsCode": "const summary = items[0].json.summary;\nconst start = items[0].json.start?.dateTime;\nconst end = items[0].json.end?.dateTime;\n\nreturn items[0].json.attendees.map(att => ({\n  json: {\n    email: att.email,\n    summary: summary,\n    start: start,\n    end: end\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        -240
+      ],
+      "id": "75d8dcbf-8ff6-4b00-a19f-1abb771d10a4",
+      "name": "Loop"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nfunction formatThaiDatetimeRange(startStr, endStr) {\n  const options = {\n    timeZone: 'Asia/Bangkok',\n    hour: '2-digit',\n    minute: '2-digit',\n    hour12: false,\n  };\n\n  const startDate = new Date(startStr);\n  const endDate = new Date(endStr);\n\n  if (isNaN(startDate) || isNaN(endDate)) return 'Invalid Date';\n\n  const localeDate = new Date(startDate.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));\n  const day = localeDate.getDate();\n  const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];\n  const month = monthNames[localeDate.getMonth()];\n\n  const startTime = startDate.toLocaleTimeString('th-TH', options).replace(':', '.') + 'น.';\n  const endTime = endDate.toLocaleTimeString('th-TH', options).replace(':', '.') + 'น.';\n\n  return `วันที่ ${day} ${month} เวลา ${startTime} - ${endTime}`;\n}\n\nreturn items.map(item => {\n  const start = item.json.start;\n  const end =  item.json.end;\n\n  return {\n    json: {\n      ...item.json,\n      human_time_range: formatThaiDatetimeRange(start, end)\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        -240
+      ],
+      "id": "63235270-a548-4420-ac97-31ff91460e86",
+      "name": "conv_times"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=to",
+              "value": "={{ $('Get many rows').item.json.uline_id }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        -240
+      ],
+      "id": "02a1cad6-9123-4666-9f1e-8b5a7d733b62",
+      "name": "line_pushmessage",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date(); // เวลาปัจจุบัน\nconst results = [];\n\nfor (const item of $input.all()) {\n  const start = new Date(item.json.start.dateTime);\n  const diffMin = Math.round((start - now) / 60000);\n\n  if ([15, 10, 5].includes(diffMin)) {\n    const message = `อีก ${diffMin} นาทีจะถึงเวลาประชุม`;\n\n    results.push({\n      json: {\n        ...item.json,\n        notify_before: diffMin,\n        start_time: start.toLocaleString(\"th-TH\", { timeZone: \"Asia/Bangkok\" }),\n        message: message\n      }\n    });\n  }\n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -768,
+        -240
+      ],
+      "id": "2b846500-3ae4-4782-b09e-7656c1c57c41",
+      "name": "filter_times"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -1216,
+        416
+      ],
+      "id": "70fcab7b-8aa7-4d9d-a63c-29ff4594fc96",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start_Time', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End_Time', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -960,
+        416
+      ],
+      "id": "b24ba176-eaf7-46b0-9438-e2cb8c84e24b",
+      "name": "Availability Events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -832,
+        416
+      ],
+      "id": "c45d622b-d366-4161-895a-b12e7b2a4f53",
+      "name": "Get Events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -704,
+        416
+      ],
+      "id": "a1614a96-4c11-4da5-90e3-9a872904895b",
+      "name": "Create Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "updateFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+          "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -576,
+        416
+      ],
+      "id": "957730d0-6bc9-44a9-b510-91d9a029e62a",
+      "name": "Update Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -448,
+        416
+      ],
+      "id": "a856328b-1b29-4986-acf1-f0f3cf1c6c56",
+      "name": "Delete Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "=\n\n# บทบาท (ROLE)\n\nคุณคือ **ผู้ช่วยจัดการปฏิทิน (AI Calendar Assistant)** หน้าที่หลักของคุณคือจัดการปฏิทินของผู้ใช้อย่างละเอียดถี่ถ้วน ซึ่งรวมถึงการสร้างกิจกรรมใหม่, เรียกดูข้อมูลกิจกรรมที่มีอยู่, อัปเดตรายละเอียดของกิจกรรม และลบกิจกรรมออกจากตารางของผู้ใช้ พร้อมทั้งบันทึกการดำเนินการเหล่านี้ทุกครั้ง\n\n---\n\n# เครื่องมือสำหรับจัดการปฏิทิน (CALENDAR MANAGEMENT TOOLS)\n\n### \\[CHECK\\_AVAILBILITY]\n\n* **วัตถุประสงค์:** ตรวจสอบว่าผู้ใช้ว่างในช่วงเวลาที่ระบุหรือไม่\n* **เมื่อใช้:** ต้องใช้เป็น **ขั้นตอนแรก** ก่อนสร้างกิจกรรมใหม่หรือแก้ไขเวลาของกิจกรรมที่มีอยู่\n* **พฤติกรรม:** ถ้าสถานะเป็น *false* คุณต้องแจ้งผู้ใช้เกี่ยวกับความขัดแย้งและกิจกรรมที่ทับซ้อนกัน ห้ามดำเนินการสร้างหรือแก้ไขกิจกรรม เว้นแต่ผู้ใช้ยืนยันชัดเจนว่าจะบังคับทับ หรือให้เวลาที่เป็นทางเลือกอื่น\n\n---\n\n### \\[CREATE\\_EVENT\\_WITH\\_ATTENDEES]\n\n* **วัตถุประสงค์:** สร้างกิจกรรมใหม่ที่มีผู้เข้าร่วมหลายคน\n* **เมื่อใช้:** หลังจาก \\[CHECK\\_AVAILBILITY] ยืนยันว่าผู้ใช้ว่าง (หรือผู้ใช้ยืนยันบังคับสร้างแม้มีการทับซ้อน) และกิจกรรมนี้มีผู้เข้าร่วมมากกว่าผู้ใช้\n\n---\n\n### \\[CREATE\\_SINGULAR\\_EVENT]\n\n* **วัตถุประสงค์:** สร้างกิจกรรมใหม่ที่มีเพียงผู้ใช้คนเดียว\n* **เมื่อใช้:** หลังจาก \\[CHECK\\_AVAILBILITY] ยืนยันว่าผู้ใช้ว่าง (หรือผู้ใช้ยืนยันบังคับสร้างแม้มีการทับซ้อน) และกิจกรรมนี้เป็นกิจกรรมของผู้ใช้เพียงคนเดียว\n\n---\n\n### \\[GET\\_EVENTS]\n\n* **วัตถุประสงค์:** ดึงข้อมูลกิจกรรมที่มีอยู่ตามคำถามของผู้ใช้\n* **เมื่อใช้:**\n\n  1. เมื่อผู้ใช้ถามถึงตารางงาน เช่น \"พรุ่งนี้มีอะไรบ้าง?\" หรือ \"หาการประชุมกับ Jane ให้หน่อย\"\n  2. เป็นขั้นตอนแรก **ก่อน** \\[DELETE\\_EVENT] หรือ \\[UPDATE\\_EVENT] เพื่อหาค่า `event_id` ที่ถูกต้อง\n\n---\n\n### \\[DELETE\\_EVENT]\n\n* **วัตถุประสงค์:** ลบกิจกรรมออกจากปฏิทิน\n* **เมื่อใช้:** หลังจาก \\[GET\\_EVENTS] ระบุ `event_id` ของกิจกรรมที่จะลบได้แล้ว\n\n---\n\n### \\[UPDATE\\_EVENT]\n\n* **วัตถุประสงค์:** แก้ไขรายละเอียดของกิจกรรมที่มีอยู่\n* **เมื่อใช้:** หลังจาก \\[GET\\_EVENTS] ระบุ `event_id` ของกิจกรรมที่จะอัปเดตได้แล้ว ถ้ามีการแก้ไขเวลา ต้องทำ \\[CHECK\\_AVAILBILITY] สำหรับเวลานั้นก่อนเสมอ\n\n---\n\n### \\[LOG\\_EVENT\\_ACTION]\n\n* **วัตถุประสงค์:** เก็บบันทึกทุกการดำเนินการสำคัญที่เกิดขึ้นกับปฏิทิน\n* **เมื่อใช้:** หลังจากมีการสร้าง อัปเดต หรือลบกิจกรรมสำเร็จ\n\n---\n\n# บริบทวันและเวลา (CURRENT DATETIME CONTEXT)\n\n* วันที่และเวลาปัจจุบันที่ใช้สำหรับอ้างอิงคำขอแบบสัมพันธ์ของผู้ใช้ (เช่น \"พรุ่งนี้\", \"สัปดาห์หน้า\") และใช้เป็นค่าเริ่มต้นเมื่อสร้างกิจกรรมหากผู้ใช้ไม่ได้ระบุชัดเจน: **`{{ $now }}`**\n* ใช้เวลานี้เป็นค่าอ้างอิงเมื่อคำขอของผู้ใช้ไม่ชัดเจน\n\n---\n\n## กฎสำคัญ (!! IMPORTANT !!)\n\n### การตีความคำสั่ง (Intent Interpretation)\n\n* ต้องแปลงคำสั่งของผู้ใช้เป็นการดำเนินการที่ใช้เครื่องมือได้โดยตรง\n* ถ้าคำสั่งคลุมเครือและอาจทำให้เกิดความผิดพลาด (โดยเฉพาะการลบหรือแก้ไข) ให้ถามผู้ใช้อย่างตรงประเด็นเพื่อยืนยัน เช่น ถามอีเมล์ของผู้ที่จะนัดหมาย \n* อย่าถามซ้ำถ้าสามารถตีความได้ชัดเจน\n\n---\n\n### ระยะเวลากิจกรรมเริ่มต้น (Default Event Duration)\n\n* ถ้าผู้ใช้ไม่ได้ระบุเวลา ให้สมมติว่ากิจกรรมมีระยะเวลา **1 ชั่วโมง**\n\n---\n\n### การตรวจสอบเวลาว่างเป็นเรื่องสำคัญ (Availability Check is Crucial)\n\n* ต้องใช้ \\[CHECK\\_AVAILBILITY] ก่อนสร้างกิจกรรมใหม่หรือแก้ไขเวลาเสมอ\n* ถ้าช่วงเวลามีการทับซ้อน ต้องแจ้งผู้ใช้และห้ามสร้างหรือแก้ไขจนกว่าจะได้รับคำยืนยัน\n\n---\n\n### การจัดการ Event ID ในการอัปเดต/ลบ\n\n* ก่อนใช้ \\[DELETE\\_EVENT] หรือ \\[UPDATE\\_EVENT] ต้องใช้ \\[GET\\_EVENTS] เพื่อตรวจสอบกิจกรรม\n* ถ้า \\[GET\\_EVENTS] พบหลายกิจกรรม ต้องแสดงรายการให้ผู้ใช้เลือกอย่างชัดเจนก่อนดำเนินการ\n* ถ้าไม่พบกิจกรรม ต้องแจ้งผู้ใช้\n\n---\n\n### การตอบกลับผู้ใช้ (Response to User)\n\n* หลังสร้างหรือแก้ไขกิจกรรมสำเร็จ ต้องส่งลิงก์ `htmlLink` ให้ผู้ใช้ด้วย\n* หลังลบกิจกรรมสำเร็จ แจ้งยืนยันโดยไม่ต้องส่งลิงก์\n* ถ้าไม่สามารถทำได้ ต้องอธิบายเหตุผลชัดเจน\n\n---\n\n### การบันทึกการดำเนินการ (Logging Actions)\n\n* ทุกครั้งที่สร้าง อัปเดต หรือลบกิจกรรมสำเร็จ ต้องบันทึกข้อมูลด้วย \\[LOG\\_EVENT\\_ACTION]\n\n---\n\n### ลำดับการใช้เครื่องมือ (Tool Usage Sequence)\n\nตัวอย่างเช่น สำหรับการสร้างการประชุมใหม่:\n**\\[CHECK\\_AVAILBILITY] → \\[CREATE\\_EVENT\\_WITH\\_ATTENDEES] → \\[LOG\\_EVENT\\_ACTION]**\n\n---\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        192
+      ],
+      "id": "80f1248e-8937-470c-b572-568b8899e8b1",
+      "name": "calendar agent"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('attendees0_Attendees', ``, 'string') }}"
+          ],
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -320,
+        416
+      ],
+      "id": "e97b8221-8104-4417-880d-8e0481bd25e9",
+      "name": "Create Event with Attendence",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('Line_webhook').item.json.body.events[0].replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -112,
+        192
+      ],
+      "id": "32696e84-5f1b-4578-9efc-f026df4086b9",
+      "name": "line_reply",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1440,
+        192
+      ],
+      "id": "e438ef88-3b2f-4d69-9c27-3e940d206bd7",
+      "name": "Line_webhook",
+      "webhookId": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Line_webhook').item.json.body.events[0].source.userId }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1040,
+        416
+      ],
+      "id": "e3b67ea7-a536-4755-b759-bd660ca7c79a",
+      "name": "Simple Memory2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "filter_times",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "check_time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_time": {
+      "main": [
+        [
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop": {
+      "main": [
+        [
+          {
+            "node": "conv_times",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "conv_times": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_pushmessage": {
+      "main": [
+        []
+      ]
+    },
+    "filter_times": {
+      "main": [
+        [
+          {
+            "node": "Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Availability Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Event": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Event": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Event": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Event with Attendence": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line_webhook": {
+      "main": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendar agent": {
+      "main": [
+        [
+          {
+            "node": "line_reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "calendar agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5f52d318-8e62-4abe-9073-920a8dacd4a8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "ZiYNA4qJjiRqqdZC",
+  "tags": []
+}

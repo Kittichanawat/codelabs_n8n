@@ -1,0 +1,187 @@
+{
+  "name": "line_dob",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1200,
+        -48
+      ],
+      "id": "10572c6c-da37-4e67-820d-60a6744c75e1",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\n// สร้างวันที่ปัจจุบันตาม Timezone 'Asia/Bangkok'\nconst thaiDateString = new Date().toLocaleString(\"en-US\", { timeZone: \"Asia/Bangkok\" });\nconst today = new Date(thaiDateString);\n\nconst todayMonthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;\n\nconst results = [];\n\nfor (const item of inputItems) {\n  const birthday = new Date(item.json.dob);\n  const birthMonthDay = `${String(birthday.getMonth() + 1).padStart(2, '0')}-${String(birthday.getDate()).padStart(2, '0')}`;\n\n  if (birthMonthDay === todayMonthDay) {\n    results.push(item); // เก็บเฉพาะคนที่เกิดวันนี้\n  }\n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        -64
+      ],
+      "id": "aa6e9022-a024-4046-abe6-473a92b118ac",
+      "name": "Code",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $('Get many rows').item.json.uline_id }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"สุขสันต์วันเกิด\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"4px\",\n          \"spacing\": \"xl\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"xs\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/birthday-cake.png\",\n                  \"size\": \"md\",\n                  \"margin\": \"lg\",\n                  \"offsetTop\": \"28px\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"สุขสันต์วันเกิด\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": false,\n                  \"maxLines\": 1,\n                  \"offsetTop\": \"25px\"\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:3\",\n              \"offsetEnd\": \"10px\",\n              \"offsetTop\": \"5px\"\n            }\n          ],\n          \"margin\": \"md\"\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"text\",\n                  \"text\": \"{{ $json.output }}\",\n                  \"size\": \"sm\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -160,
+        -48
+      ],
+      "id": "bdfb8f51-52fa-4b6c-bf52-beac429ac619",
+      "name": "etc2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "options": {
+          "systemMessage": "=เขียนข้อความอวยพรวันเกิดให้พนักงานชื่อ {{ $json.flname }} ตำแหน่ง {{ $json.position }}  ให้ดูเป็นมิตร สุภาพ และน่าประทับใจ ความยาวไม่เกิน 2-3 บรรทัด ใส่ emoji ให้ดูสวยงาม\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        -224
+      ],
+      "id": "013d1b91-bf5c-4a1c-a414-8caa23d0ca4a",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4o-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        32
+      ],
+      "id": "365f358f-1634-4f8d-a824-0d10b2e4f2bc",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1488,
+        -32
+      ],
+      "id": "f46f06e6-dc5e-422f-aaf7-7dfd10ada546",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "etc2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ad466532-95c2-4504-a085-13902ec4f025",
+  "meta": {
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "rKwg9lRXMhEnwudj",
+  "tags": []
+}

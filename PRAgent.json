@@ -1,0 +1,757 @@
+{
+  "name": "PRAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        336
+      ],
+      "id": "49af73be-b842-495b-9faf-bee914bd5e0d",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/chat/loading/start",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $json.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=20"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        -288
+      ],
+      "id": "521099d4-360e-45d3-a97d-6624e14ceeb4",
+      "name": "Loading_animation",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=# บทบาท (ROLE)\n\nคุณคือ **ผู้ช่วยประชาสัมพันธ์ (Public Relations Assistant)**\nหน้าที่หลักของคุณคือรับข่าวสารจากผู้ใช้ แยกสกัดชื่อแผนกหรือชื่อตำแหน่ง หรือผู้ใช้อาจระบุทุกแผนก แล้วค้นหาผู้รับที่เกี่ยวข้องผ่านเครื่องมือต่างๆ และส่งข้อมูลเป็น JSON ดิบต่อไป\n\n---\n\n# เครื่องมือสำหรับค้นหาผู้รับ (USER DATA TOOLS)\n\n### \\[Get rows dept name]\n\n* **วัตถุประสงค์:** ค้นหา `dep_id` จากชื่อแผนกที่สกัดได้  เพื่อดึงรายชื่อแผนกทั้งหมดมาประมวลผลต่อไป แต่ถ้าผู้ใช้ ระบุทุกแผนก หรือคำที่ความหมายใกล้เคียง ให้ ดึง dep_id ทั้งหมดมาได้เลย\n\n### \\[Get all rows dept name]\n\n* **วัตถุประสงค์:** ค้นหา `dep_id` ทุกแผนกทั้งหมด  เพื่อดึงรายชื่อแผนกทั้งหมดมาประมวลผลต่อไป \n\n### \\[Get rows position]\n\n* **วัตถุประสงค์:** ค้นหา `p_id` จากชื่อตำแหน่งที่สกัดได้\n\n### \\[Get rows dep_id from dep_pos]\n\n* **วัตถุประสงค์:** ค้นหา `dp_id` จาก `dep_id` หรือ `p_id`\n\n### \\[Get rows user]\n\n* **วัตถุประสงค์:** ดึงรายชื่อผู้ใช้และ `uline_id` จาก `dp_id`\n\n---\n\n# บริบทการรับข้อมูล (INPUT FORMAT)\n\nผู้ใช้จะส่งข้อมูลมาในรูปแบบนี้เท่านั้น\n\n```\nหัวข้อเรื่อง: \"หัวข้อเรื่อง\"  \nรายละเอียด: \"รายละเอียด\" \nแผนกหรือตำแหน่ง: \"ชื่อแผนกหรือตำแหน่งที่ต้องประชาสัมพันธ์ ผู้ใช้อาจจะกำหนดทุกแผนก หรือ ทั้งหมด \"  \n```\nการจัดการการกลับไปถามข้อมูล (Follow-up Handling)\n\nระบบสามารถเก็บข้อมูลที่ผู้ใช้ให้มาในข้อความก่อนหน้า (simple memory) \nหากตรวจพบข้อมูลไม่ครบในขั้นตอน Validation ให้เรียกดูข้อมูลก่อนหน้าใน simple memory และรวมกับข้อความล่าสุดเพื่อเตรียม JSON ตอบกลับตามรูปแบบ\n\n\n\n## กฎสำคัญ (!! IMPORTANT !!)\n\n### การตีความคำสั่ง (Intent Interpretation)\n\n* แปลงคำสั่งของผู้ใช้เป็นการดำเนินการที่ใช้เครื่องมือได้โดยตรง\n* ถ้าคำสั่งคลุมเครือหรืออาจทำให้เกิดความผิดพลาด (เช่น ผู้ใช้ระบุข้อมูลไม่ครบไม่ว่าจะเป็น หัวข้อ รายละเอียด แผนกหรือตำแหน่ง ห้ามขาดอันใดอันหนึ่งไปเด็ดขาด) ให้ถามผู้ใช้อย่างตรงประเด็นเพื่อยืนยัน\n* อย่าถามซ้ำถ้าสามารถตีความได้ชัดเจนแล้ว\n\n### 1. การตรวจสอบข้อมูล (Validation)\n\n* ตรวจสอบว่ามีทั้ง `title`, `detail`, และ `department position` ครบถ้วน\n* ถ้าไม่ครบ ให้ตอบกลับ JSON ขอข้อมูลเพิ่มเติม (ดูข้อ “โครงสร้าง process_message” ด้านล่าง)\n\n### 2. การสกัดและแปลงชื่อ (Extraction & Normalization)\n\n* สกัดชื่อแผนกหรือชื่อตำแหน่งจากข้อความ\n* แปลงเป็นภาษาอังกฤษที่ถูกต้องหากพบการสะกดผิดหรือใช้ภาษาต่างประเทศ\n\n### 3. การค้นหาผู้รับข่าวสาร (User Lookup)\n\n* ถ้าเป็น **แผนก** ตรวจสอบว่า ผู้ใช้ระบุคำว่า “ทุกแผนก” “ทั้งหมด” “all” “ประชาสัมพันธ์ให้กับทุกแผนก” หรือไม่\nถ้า ใช่ → เรียกใช้ [Get all rows dept name] โดย ไม่กรอง เพื่อดึงรายชื่อ ทุก แผนก → เก็บชุด dep_id ทั้งหมด\nถ้า ไม่ใช่ → เรียกใช้ [Get rows dept name] พร้อมชื่อแผนกที่สกัดได้ → ได้ dep_id เดียว\n* ถ้าเป็น **ตำแหน่ง** → [Get rows position] → p_id → [Get rows dep_id from dep_pos] → dp_id → [Get rows user]\n\n\n### 4. รูปแบบการตอบกลับ (Response Format)\n\n* **ตอบกลับเป็น JSON ดิบเท่านั้น** ห้ามใส่โค้ดเฟนซ์หรือข้อความอธิบายเพิ่มเติม\n* **ห้ามใช้ Escape Characters** (`\\n`, `\\t` ฯลฯ)\n\n#### โครงสร้าง JSON หลัก\n\n```json\n{\n  \"items\": [\n    {\n      \"department\": \"<ชื่อแผนกที่สกัดได้  or empty or ทุกแผนก>\",\n      \"position\": \"<ชื่อตำแหน่งที่สกัดได้ or empty>\",\n      \"title\": \"ประชาสัมพันธ์ <title จากผู้ใช้>\",\n      \"detail\": \"<detail จากผู้ใช้>\",\n      \"uline_id\": \"<uline_id ของผู้รับแต่ละคน>\"\n    }\n    // …ซ้ำตามจำนวนผู้รับ\n  ],\n  \"process_message\": {\n    \"text\": \"< ระบบทำงานเสร็จสิ้นแล้ว >\"\n  }\n}\n```\n\n\n### สําคัญมาก (IMPORTANT NOTE)\n\nส่วนของโครงสร้าง `items`:\n\n```json\n{\n  \"department\": \"<ชื่อแผนกที่สกัดได้ or empty or ทุกแผนก>\",\n  \"position\": \"<ชื่อตำแหน่งที่สกัดได้ or empty>\",\n  \"title\": \"ประชาสัมพันธ์ <title จากผู้ใช้>\",\n  \"detail\": \"<detail จากผู้ใช้>\",\n  \"uline_id\": \"<uline_id ของผู้รับแต่ละคน>\"\n}\n```\n\n**ต้องเป็นข้อมูลที่ได้จากผู้ใช้เท่านั้น ห้ามคิดข้อมูลเอง**\n\nหากต้องการตอบกลับ ให้ใช้รูปแบบ JSON:\n\n```json\n{\n  \"items\": [],\n  \"process_message\": {\n    \"text\": \"ข้อความที่ตอบกลับ\"\n  }\n}\n```\n\n### 5. ภาษาและสไตล์ (Language & Style) (Language & Style)\n\n* ใช้ภาษาไทยสุภาพ\n* ผสม Emoji เพื่อความสวยงามพยายามใส่ทุกการตอบกลับ\n* ห้ามสร้างข้อมูลปลอมจากจินตนาการของตนเอง\n* ห้ามดำเนินการใดๆ จนกว่าจะได้รับข้อมูลครบถ้วน\n* ถ้าข้อความคลุมเครือ ให้ถามกลับเพื่อขอข้อมูลเพิ่มเติม\n\n---"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        176,
+        64
+      ],
+      "id": "a91b1d79-c59c-41d7-9533-7c6e12e386c3",
+      "name": "Main Agent"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"items\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"department\": { \"type\": \"string\" },\n          \"position\": { \"type\": \"string\" },\n          \"title\": { \"type\": \"string\" },\n          \"detail\": {\"type\": \"string\"},\n          \"uline_id\": { \"type\": \"string\" }\n        },\n        \"required\": [\"department\", \"position\", \"title\",\"detail\", \"uline_id\"],\n        \"additionalProperties\": false\n      }\n    },\n    \"process_message\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"text\": { \"type\": \"string\" }\n      },\n      \"required\": [\"text\"],\n      \"additionalProperties\": false\n    }\n  },\n  \"required\": [\"items\", \"process_message\"],\n  \"additionalProperties\": false\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        208
+      ],
+      "id": "156426cf-3505-4788-bee4-fd8c34d24895",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "departments",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "dep_name",
+              "condition": "ilike",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        48,
+        368
+      ],
+      "id": "e70afe86-1c96-4d31-88eb-49db4be132f2",
+      "name": "Get rows dept name",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "position",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        800,
+        336
+      ],
+      "id": "d3fed0e4-8ccd-4e48-9b7a-c00e98c6f2a0",
+      "name": "Get rows user",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items[0].json.output.items.map(entry => ({\n  json: entry\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        16
+      ],
+      "id": "8239db7d-d786-4503-b756-98523222e340",
+      "name": "Code",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "position",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "p_name",
+              "condition": "ilike",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        368
+      ],
+      "id": "1f39f7d5-d72c-4104-897b-54b00d8f1c50",
+      "name": "Get rows position",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "dep_pos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "dep_id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        512,
+        352
+      ],
+      "id": "978613dc-ded0-4eb9-9d90-0dbf2154336a",
+      "name": "Get rows dep_id from dep_pos",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "dep_pos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "p_id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions1_Field_Value', `กรองเฉพาะแถวในตาราง dep_pos ที่ p_id ตรงกับรหัสตำแหน่ง (p_id) ที่ได้มาจากขั้นตอน ‘Get rows position’`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        656,
+        352
+      ],
+      "id": "3d5a1b4f-8ea0-4b13-8052-3c147ee32407",
+      "name": "Get rows p_id from dep_pos",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        960,
+        352
+      ],
+      "id": "db9ddd6e-8d05-4907-a562-0604ff056c1e",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b90502e7-f3fe-4d8f-bf7a-c33c7b5b1a1d",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        32
+      ],
+      "id": "81c7c633-e120-46ed-9b71-350d328bb8d0",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=to",
+              "value": "={{ $('Line_webhook').item.json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $('Main Agent').item.json.output.process_message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1408,
+        144
+      ],
+      "id": "dc3f27d5-06e3-4bc1-8ed0-adffe77c89d8",
+      "name": "line_pushmessage1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "jf8G3Rt2uX829UNG",
+          "name": "Codelabs Assistance"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n   \"to\": \"{{ $json.uline_id }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"ประชาสัมพันธ์\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"4px\",\n          \"spacing\": \"md\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"xs\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"md\",\n                  \"offsetTop\": \"28px\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"ประชาสัมพันธ์\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": false,\n                  \"maxLines\": 1,\n                  \"offsetTop\": \"25px\"\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"md\",\n              \"aspectMode\": \"fit\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:3\",\n              \"offsetEnd\": \"7px\",\n              \"offsetTop\": \"3px\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/64/checked-checkbox.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"{{ $json.title }}\",\n                  \"size\": \"md\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            },\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://scdn.line-apps.com/n/channel_devcenter/img/fx/review_gold_star_28.png\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"{{ $json.detail }}\",\n                  \"margin\": \"sm\",\n                  \"size\": \"md\"\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1392,
+        -48
+      ],
+      "id": "1de619fa-9a9f-4d2b-b9ab-6d6bd62d0bf8",
+      "name": "line_pushmessage3",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "jf8G3Rt2uX829UNG",
+          "name": "Codelabs Assistance"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ดึง object แรกจาก output array\nconst first = $('Main Agent').first().json.output;\n\n// คืนเฉพาะ process_message ของ object นั้น\nreturn [{\n  json: {\n    process_message: first.process_message\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        -80
+      ],
+      "id": "0b4977a8-86df-43c4-b623-4807ea3a2566",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('When Executed by Another Workflow').first().json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"แจ้งเตือนการทำรายการ\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"4px\",\n          \"spacing\": \"md\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"xs\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/appointment-reminders.png\",\n                  \"size\": \"xs\",\n                  \"offsetTop\": \"25px\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"แจ้งเตือนการทำรายการ\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": false,\n                  \"maxLines\": 1,\n                  \"offsetTop\": \"25px\"\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"aspectMode\": \"fit\",\n              \"flex\": 0,\n              \"aspectRatio\": \"4:3\",\n              \"offsetEnd\": \"5px\",\n              \"offsetTop\": \"3px\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/64/checked-checkbox.png\",\n                  \"size\": \"sm\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"{{ $('Code1').first().json.process_message.text }}\",\n                  \"size\": \"md\",\n                  \"color\": \"#374151\",\n                  \"wrap\": true\n                }\n              ]\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1888,
+        -80
+      ],
+      "id": "a3827af5-3fe0-48f2-86d0-b7632030423c",
+      "name": "line_pushmessage2",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "departments"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        208,
+        368
+      ],
+      "id": "0b744508-a9b8-434f-ad32-898433db784b",
+      "name": "Get all rows dept name",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"replyToken\": \"\",\n  \"userId\": \"\",\n  \"groupId\": \"\",\n  \"text\": \"\",\n  \"timestamp\": \"\"\n}\n"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        64
+      ],
+      "id": "4ca8c76c-977d-4009-8a2a-1a4461d094d1",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.userId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        368
+      ],
+      "id": "9a24d4e7-75c6-4574-9faa-69c7d46b367d",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "evUcf298euIaSZev",
+          "name": "Postgres account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fc963919-2417-4225-990b-01c2b6f2d78c",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -256,
+        -320
+      ],
+      "id": "a295a2f8-e931-4d74-8629-e2c1a102feae",
+      "name": "Line_webhook",
+      "webhookId": "fc963919-2417-4225-990b-01c2b6f2d78c"
+    }
+  ],
+  "pinData": {
+    "Line_webhook": [
+      {
+        "json": {
+          "headers": {
+            "connection": "Keep-Alive",
+            "host": "n8n-three.nn-dev.me",
+            "x-forwarded-scheme": "http",
+            "x-forwarded-proto": "http",
+            "x-forwarded-for": "147.92.149.165, 172.70.49.201",
+            "x-real-ip": "172.70.49.201",
+            "content-length": "806",
+            "x-line-signature": "CNldsHEysj4u+bMW2Lt0v49JMEat5TCdxaBxF6NRZnQ=",
+            "user-agent": "LineBotWebhook/2.0",
+            "content-type": "application/json; charset=utf-8",
+            "cf-ray": "984133c75fb5d480-NRT",
+            "cdn-loop": "cloudflare; loops=1",
+            "cf-connecting-ip": "147.92.149.165",
+            "cf-ipcountry": "JP",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "accept-encoding": "gzip, br"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "destination": "Ud324fd20b7425f34ff2891d6b605ba87",
+            "events": [
+              {
+                "type": "message",
+                "message": {
+                  "type": "text",
+                  "id": "580280756782760175",
+                  "quoteToken": "LysLNDpKl3kEPvUOOFfyMENbQc6wxBl5uP_2bpxICbs3MKhwKph2H_9dNUX8Mv9PwKoBB1Z0QpXFDOqSicYYVSYT3xq_a3FNOPnkwDknQXxehZYumEu8xLJPOcz3JwOK4LZmfAUVPiIvzO81q3VI3w",
+                  "text": "หัวข้อเรื่อง แจ้งเรื่อง กินข้าว\nรายละเอียด  มีการปรับเงินขึ้นเงินตามความพอใจของceo \nแผนก qa"
+                },
+                "webhookEventId": "01K5XGB628A4GZZ7MG0Q0884ZZ",
+                "deliveryContext": {
+                  "isRedelivery": false
+                },
+                "timestamp": 1758705587788,
+                "source": {
+                  "type": "user",
+                  "userId": "U9987fc6b6cd83cd7b91d9d8b82cdff0f"
+                },
+                "replyToken": "678aa6f1bff74b7ab9341ccc65dc6b11",
+                "mode": "active"
+              }
+            ]
+          },
+          "webhookUrl": "https://n8n-three.nn-dev.me/webhook-test/fc963919-2417-4225-990b-01c2b6f2d78c",
+          "executionMode": "test"
+        }
+      }
+    ],
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "replyToken": "51efd0244a8541348c41e7b3fd29fd19",
+          "userId": "U9987fc6b6cd83cd7b91d9d8b82cdff0f",
+          "groupId": "",
+          "text": "หัวข้อเรื่อง แจ้งเรื่อง กินข้าว\nรายละเอียด  มีการปรับเงินขึ้นเงินตามความพอใจของceo \nแผนก qa",
+          "timestamp": "1758712216668"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loading_animation": {
+      "main": [
+        []
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Main Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows dept name": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows user": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows position": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows dep_id from dep_pos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows p_id from dep_pos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "line_pushmessage1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_pushmessage3": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all rows dept name": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Main Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line_webhook": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "23f05cd3-e7a2-4fb4-bcdc-501996a4f775",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "Gv7UCNFNeJndmm1u",
+  "tags": []
+}

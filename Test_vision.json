@@ -1,0 +1,665 @@
+{
+  "name": "Test_vision",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "1FF2WCs7_9sYIok536qO4M0zg0vRizdak",
+            "mode": "list",
+            "cachedResultName": "slip",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1FF2WCs7_9sYIok536qO4M0zg0vRizdak"
+          },
+          "whatToSearch": "files"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -96,
+        -1296
+      ],
+      "id": "bd8a3233-4349-4a3e-b41a-5c137c6fa57e",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -128,
+        -1440
+      ],
+      "id": "393161b9-8e6e-46d5-b113-ec287bb17692",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        608,
+        -16
+      ],
+      "id": "202f1333-5c24-40f6-8d2b-8fb8496572ec",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://vision.googleapis.com/v1/images:annotate?key=AIzaSyBMtPvaIivMlJpAJd1cahEd-EYVxccEz48",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"image\": {\n        \"content\": \"{{ $json.data }}\"\n      },\n      \"features\": [\n        {\n          \"type\": \"TEXT_DETECTION\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        -80
+      ],
+      "id": "fc133555-b010-4739-8e65-02f8481c4e91",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "options": {
+          "systemMessage": "=คุณคือผู้ช่วยในการตรวจสอบภาพสลิปการโอนเงิน  \nคุณจะได้รับข้อมูล 2 ส่วน:\n- ชื่อไฟล์: {{ $('Code1').item.json.fileName }}\n- ข้อความที่อ่านได้จากภาพ OCR: {{ $json.responses[0].textAnnotations[0].description }}\n\nภารกิจของคุณ:\n1. วิเคราะห์ข้อความว่าเป็น \"สลิปการโอนเงิน\" จริงหรือไม่ โดยใช้ความเข้าใจเชิงบริบท (เช่น มีคำว่า โอนเงิน, สำเร็จ, จำนวนเงิน, ธนาคาร, ผู้รับ, วัน/เวลา เป็นต้น)\n2. ตอบกลับในรูปแบบ JSON **โดยห้ามตอบอะไรเกินนี้เด็ดขาด**\n\n### รูปแบบที่ต้องการ:\n\n{\n  \"fileName\": \"ชื่อไฟล์\",\n  \"isSlip\": true หรือ false\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -64
+      ],
+      "id": "02b9fefa-f621-4eb0-a50a-aae53e773428",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        176
+      ],
+      "id": "32a358f0-5c74-4f41-963f-63b736b6b30e",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "84933f73-0763-49a6-997a-e0c8c704f833",
+              "leftValue": "={{ $json.isSlip }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1664,
+        -48
+      ],
+      "id": "d0770619-7e32-46a5-8b6a-e93aad8332d4",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const fileName = item.binary?.data?.fileName || 'unknown';\n\n  return {\n    json: {\n      fileName,\n      id: item.json?.id || 'unknown-id' // ถ้ามีใช้ในขั้นตอนอัปโหลด\n    },\n    binary: {\n      data: item.binary?.data // สำคัญ! ต้องใส่ภายใต้ฟิลด์ data\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -416
+      ],
+      "id": "87fa58fd-ce3d-4fa1-983a-0afe0f49b81f",
+      "name": "Add_filename"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const raw = item.json.output;\n\n  // ลบเครื่องหมาย markdown ออก (```json และ ```)\n  const cleaned = raw.replace(\"```json\\n\", \"\").replace(\"\\n```\", \"\");\n\n  // แปลงจาก string เป็น JSON object\n  const parsed = JSON.parse(cleaned);\n\n  return {\n    json: {\n      fileName: parsed.fileName,\n      isSlip: parsed.isSlip,\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        -48
+      ],
+      "id": "f64ecf2c-dcba-4226-8383-ea6673740cb6",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        -48
+      ],
+      "id": "558b4d44-f945-4ad0-b467-dc94e1945593",
+      "name": "Webhook",
+      "webhookId": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd"
+    },
+    {
+      "parameters": {
+        "url": "=https://api-data.line.me/v2/bot/message/{{ $json.body.events[0].message.id }}/content",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -80,
+        -48
+      ],
+      "id": "e800b6ff-f351-4c76-98f3-1578bf583b66",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.body.events[0].message.id + (\n  $binary.data.mimeType === 'image/png' ? '.png' :\n  $binary.data.mimeType === 'image/jpeg' ? '.jpg' : '.bin'\n) }}\n",
+        "options": {
+          "append": true
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -48
+      ],
+      "id": "920a81f0-713f-4deb-bf72-4bc528bbf374",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(({ json, binary }) => {\n  const mimeType = binary.data.mimeType || 'application/octet-stream';\n\n  const now = new Date();\n  const formatted = now.toISOString().replace(/:/g, '-').split('.')[0]; // เช่น 2025-07-23T14-03-55\n  const today = $now.toISODate();\n; // เช่น 2025-07-23\n\n  const extension =\n    mimeType === 'image/png' ? '.png' :\n    mimeType === 'image/jpeg' ? '.jpg' :\n    mimeType === 'image/webp' ? '.webp' :\n    '.bin';\n\n  const newFileName = `${formatted}${extension}`;\n\n  // ตั้งชื่อไฟล์ใหม่ใน binary\n  binary.data.fileName = newFileName;\n\n  // เพิ่มชื่อไฟล์และวันที่ใน json\n  json.fileName = newFileName;\n  json.today = today;\n\n  return {\n    json,\n    binary: {\n      data: binary.data\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        -16
+      ],
+      "id": "ac66f819-1516-4ad1-bab5-53e4caf6507e",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "=data",
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1280,
+        -384
+      ],
+      "id": "470c899a-4e7b-4207-a5f8-b5018235e26a",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $now.toISODate() }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz",
+          "mode": "list",
+          "cachedResultName": "check_slip",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        192,
+        -608
+      ],
+      "id": "4d79a422-d600-4341-8a0d-d40a3d103448",
+      "name": "Create folder",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "fileName",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1040,
+        -640
+      ],
+      "id": "8afe33d8-f37d-48af-982d-ef66819276f5",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        512,
+        -464
+      ],
+      "id": "123960be-0777-4406-bb2b-c739565b24d4",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "550584ba-159c-4b85-92db-c3cf1d1a058a",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        -496
+      ],
+      "id": "1cf67d25-92c8-45d4-8373-bb2464a8f72b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $now.toISODate() }}\n",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz",
+            "mode": "list",
+            "cachedResultName": "check_slip",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -16,
+        -336
+      ],
+      "id": "ce08e90d-ab6c-4487-b57f-b90974b5a74f",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32,
+        528
+      ],
+      "id": "d3a41b0d-3248-4738-bb2d-3d0ba8e2020e",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Search files and folders": {
+      "main": [
+        []
+      ]
+    },
+    "Download file": {
+      "main": [
+        []
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Add_filename": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        []
+      ]
+    },
+    "Create folder": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Add_filename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Create folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a15c67bc-ff8b-4a57-982f-683fb5d6e082",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "ypgBXCLA8FO5P8uV",
+  "tags": []
+}

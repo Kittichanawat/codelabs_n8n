@@ -1,0 +1,163 @@
+{
+  "name": "Gfinn_bot",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.line.me/v2/bot/chat/loading/start ",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=20"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        192
+      ],
+      "id": "9b8951e4-edb5-4770-80f0-f68431ea5381",
+      "name": "Loading_animation",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "EHUMYqdIySMbomGS",
+          "name": "GfinnBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "241114e0-485a-45d3-a900-88f2be38a0c5",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        336,
+        192
+      ],
+      "id": "6da49d5c-f5eb-487a-a491-459dea1f4b2d",
+      "name": "Line_webhook",
+      "webhookId": "241114e0-485a-45d3-a900-88f2be38a0c5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gfinn-ai.codelabdev.co/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"message\":\"{{ $('Line_webhook').item.json.body.events[0].message.text }}\",\n    \"conversation_history\":[{\"conversation_history\":[]}],\n    \"session_id\":\"6e0bed1a-a453-4b50-a39e-8cb94ab064c5\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        192
+      ],
+      "id": "72a19d5f-c935-4836-b4a3-26d069dfa713",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('Line_webhook').item.json.body.events[0].replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        192
+      ],
+      "id": "e3eaf7c5-d838-4b14-a52d-4b3f8509f969",
+      "name": "line_reply",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "EHUMYqdIySMbomGS",
+          "name": "GfinnBot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Line_webhook": {
+      "main": [
+        [
+          {
+            "node": "Loading_animation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loading_animation": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "line_reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "YbWjhdedooa3GCyi"
+  },
+  "versionId": "451c092a-ea56-48fc-b1e6-af46395bf982",
+  "meta": {
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "jCgpGGlWkJiaayia",
+  "tags": []
+}

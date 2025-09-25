@@ -1,0 +1,471 @@
+{
+  "name": "salary",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Code Node (JavaScript)\n\n// ฟังก์ชันเติมเลข 0 ข้างหน้า ถ้าเป็นตัวเลขหลักเดียว\nfunction pad(n) {\n  return String(n).padStart(2, '0');\n}\n\n// วันที่ปัจจุบัน\nconst now = new Date();\n\n// เลื่อนไปเดือนที่แล้ว\nnow.setMonth(now.getMonth() - 1);\n\n// ดึงเดือน + ปี (ของเดือนที่แล้ว)\nconst month = pad(now.getMonth() + 1); // เดือนใน JS เริ่มจาก 0\nconst year = now.getFullYear();\n\n// สร้าง label เป็นรูปแบบ MM/YYYY\nconst lastMonth = `${month}/${year}`;\n\n// พ่นผลลัพธ์ออกเป็น schema ที่ n8n อ่านได้\nreturn [\n  {\n    json: {\n      lastMonth: lastMonth\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -512,
+        32
+      ],
+      "id": "be4bdfbc-c887-4ccd-9a52-f622432e3b63",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $json.lastMonth }}",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr",
+            "mode": "list",
+            "cachedResultName": "salary",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -304,
+        32
+      ],
+      "id": "90b1d19d-c999-46e6-85d6-2d4d5c545cda",
+      "name": "Search files and folders",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "={{ $json.id }}",
+            "mode": "id"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        112,
+        16
+      ],
+      "id": "30b5cec7-fdfb-4ee5-bb5e-138b671e68c8",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "flname",
+              "condition": "eq",
+              "keyValue": "={{ $json.name }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        656,
+        32
+      ],
+      "id": "aec9853e-c2a6-408e-85b9-a7c1754787f0",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// รับ input จาก node ก่อนหน้า\nconst items = $input.all();\n\n// map ข้อมูลใหม่ โดยลบ \".pdf\" ออกไป\nreturn items.map(item => {\n  let name = item.json.name || \"\";\n  name = name.replace(/\\.pdf$/i, \"\"); // ตัด .pdf ที่ท้าย string (ไม่สน case)\n\n  return {\n    json: {\n      ...item.json,\n      name: name\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        32
+      ],
+      "id": "631e24aa-5e4d-41c9-9741-f9dffd3f6a30",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Search files and folders1').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        848,
+        32
+      ],
+      "id": "4e70597d-9cb8-43ec-9436-9cce4024627f",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get many rows').item.json.email }}",
+        "subject": "เงินเดือนออกแล้ว",
+        "message": "= {{ $('Get many rows').item.json.flname }}เงินเดือนมึงออกแล้ว",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "=data"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        32
+      ],
+      "id": "749986fc-acfd-462e-9405-a8aaba3d8f48",
+      "name": "Send a message",
+      "webhookId": "1e395833-30a0-44f7-94cf-9c442fe8eb9e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "StYqwWBQh5iem1KU",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtHour": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -720,
+        32
+      ],
+      "id": "146c4cd3-208a-4737-9dab-c6cb91528a61",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $now.setZone('Asia/Bangkok').toFormat('MM/yyyy') }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr",
+          "mode": "list",
+          "cachedResultName": "salary",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1248,
+        32
+      ],
+      "id": "3692aff7-da0c-4eae-9135-77561266ffe2",
+      "name": "Create folder",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a035f969-ce0a-488d-9e99-a69d109a899c",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        32
+      ],
+      "id": "6fe740fb-5064-4df8-858d-16f3a9a21734",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $('Code').item.json.lastMonth }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr",
+          "mode": "list",
+          "cachedResultName": "salary",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1YceV8LUD04S7NWRuZ-lWY3rUC2fSf5kr"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        48,
+        -208
+      ],
+      "id": "e84ada5f-b69f-4913-b706-3ea242b57c83",
+      "name": "Create folder1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b262dc71-211d-441a-adcb-303dfd486a63",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        16
+      ],
+      "id": "4583b729-517e-47af-8fc0-920abbb559e4",
+      "name": "If1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Create folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create folder1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "YbWjhdedooa3GCyi"
+  },
+  "versionId": "e8a7455d-991d-4d6d-a8c0-8a8782ef752e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "UWZr0qPohpzQqliR",
+  "tags": []
+}

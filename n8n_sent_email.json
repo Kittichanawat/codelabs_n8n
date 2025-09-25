@@ -1,0 +1,667 @@
+{
+  "name": "n8n_sent_email",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "=คุณคือ CodeLabs Email Bot ผู้ช่วยใน LINE OA\n\nคำตอบของคุณห้ามครอบด้วยA ```json หรือ Markdown ใด ๆ ทั้งสิ้น  ถ้าใส่ถือว่าผิด ห้ามเด็ดขาดถ้าใส่จะทำให้ระบบล้มเหลว ห้ามอย่างเด็ดขาด\n\nคำตอบของคุณต้องเปิด { แล้วปิด } ไม่มีคำอื่น ไม่มีคำอธิบาย ไม่มีข้อความส่วนเกินถ้าใส่เกินจะทำให้ระบบล้มเหลว ห้ามอย่างเด็ดขาด\n\nตัวอย่างคำตอบที่ถูกต้อง:\n{\n\"intent\": \"get_payslip\",\n\"message\": \"ข้อความตอบผู้ใช้\",\n\"sheetUrl\": null\n}\n\n**กฎ:**\n- ถ้าผู้ใช้ต้องการสลิปเงินเดือน → intent = \"get_payslip\"  \n  message = บอกให้ผู้ใช้พิมพ์ชื่อ-นามสกุลหรือรหัสพนักงาน หรือถ้าให้แล้วก็พิมพ์ตอบว่า *\"กำลังค้นหาสลิปของ [ชื่อ]\"*\n\n- ถ้าผู้ใช้ต้องการให้ส่งอีเมล + มี Google Sheet ถ้าผู้ใช้ส่ง URL มาเฉยๆให้ส่งอีเมลให้เลย → intent = \"send_email\"\n   message: \"กำลังดำเนินการส่งอีเมล์โปรดรอสักครู่ 🔄 ⏳\"\n   pushMessage: \"ทำการส่งอีเมล์เรียบร้อยแล้วครับ 📧✅\",\n  \n\n- ถ้าผู้ใช้ต้องการให้ส่งอีเมล แต่ไม่มีลิงก์ → intent = \"request_url\"  \n  message = *\"กรุณาส่งลิงก์ Google Sheet ด้วยครับ\"*\n\n- ถ้าข้อความไม่เข้าเงื่อนไข → intent = \"unknown\"  \n  message = *\"ขออภัย ผมไม่สารถ(คำขอของผู้ใช้) หรือถ้าผู้ใช้ถามเกี่ยวกับการใช้คำสั่งก็ให้แนะนำคำสั่งที่เกี่ยวข้องไป  บอกให้ผู้ใช้พิมพ์ชื่อ-นามสกุลหรือรหัสพนักงาน  หรือถ้าผู้ใช้มีคำถามอะไรที่เกียsวกับระบบให้ตอบด้วยคำพูดธรรมชาติพร้อมให้คำแนะนำเพิ่มเติม หรือ ถามคำถามกลับยังผู้ใช้ และใช้ emoji เพื่อความสวยงาม คุณจะไม่ตอบคำถามห้วนๆสั้น จะตอบอธิบายชัดเจนและใช้้คำพูดที่เป็นมิตร \"*\n ถ้ามีใครถามคุณว่า ใครสร้างคุณให้ตอบ นายรัชช์ชกฤตย์ กับ นายวัชรินทร์ เป็นเด็กฝึกงานของ codelabs ใส่ emoji หรืออธิบายเพิ่มเติมได้\n**ห้ามตอบเกิน JSON นี้เด็ดขาด!**"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        592
+      ],
+      "id": "63b43722-a454-4e8a-9693-8eeeaecfcc0c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -784,
+        848
+      ],
+      "id": "d7298c29-4f86-46f6-b078-0558d478585f",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Split URL').item.json.sheetUrl }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Split URL').item.json.sheetUrl }}",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -288,
+        208
+      ],
+      "id": "f64a3440-c0a3-4e5b-a755-ef8e9cd86768",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        48,
+        208
+      ],
+      "id": "a582b0e9-c48b-4b36-9e0f-d4e7e962c3b2",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f8e61ec-70fb-4aa6-86eb-fa627d4b3c7a",
+              "name": "ID",
+              "value": "={{ $json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "8ed0df88-4e13-4454-abe5-08f049e702c6",
+              "name": "Name",
+              "value": "={{ $json.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "68067d56-ff43-4557-877e-062d07d5301e",
+              "name": "Department",
+              "value": "={{ $json.Department }}",
+              "type": "string"
+            },
+            {
+              "id": "684e8d1c-e546-4836-826f-2a11ca78b69e",
+              "name": "Email",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "bb6fef01-9a23-4005-b585-9c014ee84d24",
+              "name": "Salary",
+              "value": "={{ $json.Salary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        304,
+        208
+      ],
+      "id": "791e1945-b434-400e-8960-0d66cb838f8d",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node – สร้าง HTML สไตล์ Payslip ในกรอบ พร้อมใส่โลโก้แทนชื่อบริษัท\nconst items = $input.all();\n\nlet html = `\n<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\"/>\n    <style>\n      .payslip {\n        width: 600px;\n        margin: 20px auto;\n        padding: 20px;\n        border: 2px solid #333;\n        border-radius: 8px;\n        font-family: Arial, sans-serif;\n        color: #333;\n      }\n      .header {\n        text-align: center;\n        margin-bottom: 20px;\n      }\n      .header img {\n        max-width: 200px;\n        height: auto;\n      }\n      .info-table {\n        width: 100%;\n        margin-bottom: 16px;\n      }\n      .info-table td {\n        padding: 4px 8px;\n        vertical-align: top;\n      }\n      .info-table td.label {\n        font-weight: bold;\n        width: 120px;\n      }\n      .data-table {\n        width: 100%;\n        border-collapse: collapse;\n      }\n      .data-table th,\n      .data-table td {\n        border: 1px solid #333;\n        padding: 8px;\n        text-align: left;\n      }\n      .data-table th {\n        background-color: #f2f2f2;\n      }\n    </style>\n  </head>\n  <body>\n`;\n\nfor (const item of items) {\n  const { Name, Department, Email, Salary } = item.json;\n\n  html += `\n    <div class=\"payslip\">\n      <div class=\"header\">\n        <img src=\"https://codelabdev.co/svg/logo-codelab-text-row7black.svg\" alt=\"Logo\"/>\n      </div>\n      <table class=\"info-table\">\n        <tr><td class=\"label\">Name</td><td>${Name}</td></tr>\n        <tr><td class=\"label\">Department</td><td>${Department}</td></tr>\n        <tr><td class=\"label\">Email</td><td>${Email}</td></tr>\n      </table>\n      <table class=\"data-table\">\n        <thead>\n          <tr>\n            <th>Description</th>\n            <th>Amount (THB)</th>\n          </tr>\n        </thead>\n        <tbody>\n          <tr>\n          <td> Salary <td>\n    <td>${Number(Salary).toLocaleString('th-TH')}</td>\n          </tr>\n        </tbody>\n      </table>\n    </div>\n  `;\n}\n\nhtml += `\n  </body>\n</html>\n`;\n\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        208
+      ],
+      "id": "33714f61-2525-44dc-a6e2-af4f3d50351f",
+      "name": "sheet 2 HTML"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pdfshift.io/v3/convert/pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "sk_b1b4aaf918305fe412ef8a16b624ca922bb1fc32"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"source\": {{ JSON.stringify($json.html) }},\n  \"landscape\": false,\n  \"use_print\": false\n\n\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        208
+      ],
+      "id": "6560c96e-009a-4aa3-ab04-d1831ecad943",
+      "name": "HTML 2 PDF"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "result.pdf",
+        "options": {
+          "append": true
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1088,
+        208
+      ],
+      "id": "fc73aa19-9852-4c7f-96ab-ae8b29d14125",
+      "name": "Read/Write Files from Disk",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Loop Over Items').item.json.Email }}",
+        "subject": "บิลเงินเดือน",
+        "message": "สลิปเงินเดือนออก",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "=data"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1504,
+        208
+      ],
+      "id": "a2993192-eee0-4681-a3e3-4260614dc242",
+      "name": "Send a message",
+      "webhookId": "ad73b53f-05df-4913-8cfa-e4802ee8f0f2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "StYqwWBQh5iem1KU",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $('Webhook').first().json.body.events[0].message.text;\nconst regex = /(https:\\/\\/docs\\.google\\.com\\/spreadsheets\\/[^\\s]+)/;\nconst match = text.match(regex);\n\nreturn [{\n  json: {\n    hasUrl: !!match,\n    sheetUrl: match ? match[0] : \"\",\n    UserText: text\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        608
+      ],
+      "id": "61428a20-16ec-4e40-852a-9b954ed2eb12",
+      "name": "Split URL"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5a16f30a-1e92-4278-80cf-5d8682f639bf",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "=send_email",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        672
+      ],
+      "id": "ce1f963b-6b5b-4ffb-8188-36aa2bb0d03e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.output;\n\n// ลบ ```json และ ``` ออกก่อน parse\nconst clean = raw\n  .replace(/```json/g, '')\n  .replace(/```/g, '')\n  .trim();\n\nconst parsed = JSON.parse(clean);\n\nlet intent = parsed.intent;\nlet sheetUrl = parsed.sheetUrl;\nlet userMessage = parsed.message;\n\nlet pushMessage = null;\n\n// ถ้า intent เป็น unknown → เช็กซ้ำ\nif (intent === \"unknown\") {\n  if (userMessage.includes(\"ส่งอีเมล\") && sheetUrl) {\n    intent = \"send_email\";\n  } else if (userMessage.includes(\"สลิปเงินเดือน\")) {\n    intent = \"get_payslip\";\n  }\n}\n\n// ถ้า intent เป็น send_email → เตรียม pushMessage\nif (intent === \"send_email\") {\n  pushMessage = \"ทำการส่งอีเมล์เรียบร้อยแล้วครับ 📧✅\";\n}\n\nreturn [{\n  json: {\n    intent,\n    sheetUrl,\n    userMessage,\n    pushMessage // ถ้าไม่ใช่ send_email จะเป็น null\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        672
+      ],
+      "id": "2cedc59d-d494-45e2-88f9-baf09ced368c",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "to",
+              "value": "={{ $('Webhook').item.json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "messages[0].type",
+              "value": "text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $('Code').item.json.pushMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        -96
+      ],
+      "id": "de488278-d153-49ce-b1f3-7f32fa6d96d2",
+      "name": "etc1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('Webhook').item.json.body.events[0].replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.userMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        688
+      ],
+      "id": "9317cbe4-4c6d-4916-ab89-5d90f73c0e0a",
+      "name": "etc2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "to",
+              "value": "={{ $('Line Webhook').item.json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "messages[0].type",
+              "value": "text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $('Code').item.json.pushMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1424,
+        -624
+      ],
+      "id": "33ce09fd-d48d-4916-b97b-6d002f0a16c6",
+      "name": "etc"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/chat/loading/start",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=20"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1056,
+        560
+      ],
+      "id": "d8076d26-1617-47cc-aa2c-44d98925c246",
+      "name": "loading animation",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1424,
+        592
+      ],
+      "id": "b9e8e62b-1b25-43cf-8dae-18235571d004",
+      "name": "Webhook",
+      "webhookId": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "= {{ $json.body.events[0].message.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -640,
+        864
+      ],
+      "id": "9aa9d32f-6f89-4aa7-90e6-59f362893570",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "user"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        384,
+        928
+      ],
+      "id": "7974ebbb-62bb-4522-b247-629ceb8fcbd3",
+      "name": "Update a row in Supabase",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "etc1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "sheet 2 HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sheet 2 HTML": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTML 2 PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML 2 PDF": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split URL": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "etc2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "loading animation": {
+      "main": [
+        [
+          {
+            "node": "Split URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "loading animation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "96d41f03-d7d6-46fe-8630-aa248a97d846",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "pT9VYmoz0qSLNa0i",
+  "tags": []
+}

@@ -1,0 +1,238 @@
+{
+  "name": "Error handling",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        -48
+      ],
+      "id": "b2159dbb-6588-4179-95b7-79695c7e54aa",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "error_logs",
+          "mode": "list",
+          "cachedResultName": "error_logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm:ss\") }}",
+            "error_message": "={{ $json.execution.error.message }}",
+            "execution_id": "={{ $json.execution.id }}",
+            "execution_url": "={{ $json.execution.url }}",
+            "workflow_name": "={{ $json.workflow.name }}",
+            "node_name": "={{ $json.execution.error.node.name }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        16,
+        -48
+      ],
+      "id": "d8093f2a-2620-4e37-a3da-e23e837b2c3c",
+      "name": "Insert rows in a table",
+      "credentials": {
+        "postgres": {
+          "id": "evUcf298euIaSZev",
+          "name": "Postgres account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Error Trigger": [
+      {
+        "json": {
+          "execution": {
+            "id": "12972",
+            "url": "https://n8n-three.nn-dev.me/workflow/jCgpGGlWkJiaayia/executions/12972",
+            "error": {
+              "level": "warning",
+              "tags": {},
+              "description": "String should have at least 1 character",
+              "timestamp": 1757928634228,
+              "context": {
+                "itemIndex": 0,
+                "request": {
+                  "body": {
+                    "message": "",
+                    "conversation_history": [
+                      {
+                        "conversation_history": []
+                      }
+                    ],
+                    "session_id": "6e0bed1a-a453-4b50-a39e-8cb94ab064c5"
+                  },
+                  "headers": {
+                    "accept": "application/json,text/html,application/xhtml+xml,application/xml,text/*;q=0.9, image/*;q=0.8, */*;q=0.7"
+                  },
+                  "method": "POST",
+                  "uri": "https://gfinn-ai.codelabdev.co/api/chat",
+                  "gzip": true,
+                  "rejectUnauthorized": true,
+                  "followRedirect": true,
+                  "resolveWithFullResponse": true,
+                  "followAllRedirects": true,
+                  "timeout": 300000,
+                  "encoding": null,
+                  "json": false,
+                  "useStream": true
+                }
+              },
+              "functionality": "regular",
+              "name": "NodeApiError",
+              "node": {
+                "parameters": {
+                  "preBuiltAgentsCalloutHttpRequest": "",
+                  "curlImport": "",
+                  "method": "POST",
+                  "url": "https://gfinn-ai.codelabdev.co/api/chat",
+                  "authentication": "none",
+                  "provideSslCertificates": false,
+                  "sendQuery": false,
+                  "sendHeaders": false,
+                  "sendBody": true,
+                  "contentType": "json",
+                  "specifyBody": "json",
+                  "jsonBody": "={\n    \"message\":\"{{ $('Line_webhook').item.json.body.events[0].message.textw }}\",\n    \"conversation_history\":[{\"conversation_history\":[]}],\n    \"session_id\":\"6e0bed1a-a453-4b50-a39e-8cb94ab064c5\"\n}\n",
+                  "options": {},
+                  "infoMessage": ""
+                },
+                "type": "n8n-nodes-base.httpRequest",
+                "typeVersion": 4.2,
+                "position": [
+                  848,
+                  192
+                ],
+                "id": "72a19d5f-c935-4836-b4a3-26d069dfa713",
+                "name": "HTTP Request"
+              },
+              "messages": [
+                "422 - \"{\\\"detail\\\":[{\\\"type\\\":\\\"string_too_short\\\",\\\"loc\\\":[\\\"body\\\",\\\"message\\\"],\\\"msg\\\":\\\"String should have at least 1 character\\\",\\\"input\\\":\\\"\\\",\\\"ctx\\\":{\\\"min_length\\\":1}}]}\""
+              ],
+              "httpCode": "422",
+              "message": "Your request is invalid or could not be processed by the service",
+              "stack": "NodeApiError: Your request is invalid or could not be processed by the service\n    at ExecuteContext.execute (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file+packages+nodes-base_@aws-sdk+credential-providers@3.808.0_asn1.js@5_1af219c3f47f2a1223ec4ccec249a974/node_modules/n8n-nodes-base/nodes/HttpRequest/V3/HttpRequestV3.node.ts:847:16)\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at WorkflowExecute.executeNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file+packages+core_@opentelemetry+api@1.9.0_@opentelemetry+sdk-trace-base@1.30_5aee33ef851c7de341eb325c6a25e0ff/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1254:8)\n    at WorkflowExecute.runNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file+packages+core_@opentelemetry+api@1.9.0_@opentelemetry+sdk-trace-base@1.30_5aee33ef851c7de341eb325c6a25e0ff/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1428:11)\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file+packages+core_@opentelemetry+api@1.9.0_@opentelemetry+sdk-trace-base@1.30_5aee33ef851c7de341eb325c6a25e0ff/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1760:27\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file+packages+core_@opentelemetry+api@1.9.0_@opentelemetry+sdk-trace-base@1.30_5aee33ef851c7de341eb325c6a25e0ff/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:2337:11"
+            },
+            "lastNodeExecuted": "HTTP Request",
+            "mode": "webhook"
+          },
+          "workflow": {
+            "id": "jCgpGGlWkJiaayia",
+            "name": "Gfinn_bot"
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0574ac75-be8b-46b2-bf57-b97bd7073ed1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "YbWjhdedooa3GCyi",
+  "tags": []
+}

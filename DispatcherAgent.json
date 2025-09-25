@@ -1,0 +1,851 @@
+{
+  "name": "DispatcherAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        336,
+        240
+      ],
+      "id": "7513bbee-ebea-4dfa-8d70-65f31f371643",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a7905010-dfe5-4233-9a81-461b7c40840e",
+              "name": "replyToken",
+              "value": "={{ $json.body.events[0].replyToken ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ef274c74-e552-4d6c-b01f-7775c864b382",
+              "name": "userId",
+              "value": "={{ $json.body.events[0].source.userId ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b5e26bf2-180c-438f-8b82-7643a813ad7e",
+              "name": "groupId",
+              "value": "={{ $json.body.events[0].source.groupId ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1cb8fcec-1d42-4694-932a-210b2f843e56",
+              "name": "text",
+              "value": "={{ $json.body.events[0].message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "5db5f286-fdae-4567-8831-271345df2940",
+              "name": "messageId",
+              "value": "={{ $json.body.events[0].message.id }}",
+              "type": "string"
+            },
+            {
+              "id": "5bcf69ba-6055-4dfb-a85e-b4f27ed5ddd8",
+              "name": "timestamp",
+              "value": "={{ $json.body.events[0].timestamp }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        -16
+      ],
+      "id": "5f410401-4e5e-494a-a8c0-f66ba032ac01",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "VkUTqQuWCGsVmjUO",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/VkUTqQuWCGsVmjUO",
+          "cachedResultName": "DocumentAgent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "text": "={{ $('Edit Fields').item.json.text }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        240
+      ],
+      "id": "9cd63a4e-4149-4ed0-88d5-d767b13d7547",
+      "name": "Call DocumentAgent"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/chat/loading/start",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $('Line_webhook').item.json.body.events[0].source.userId }}"
+            },
+            {
+              "name": "loadingSeconds",
+              "value": "=30"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        144,
+        -16
+      ],
+      "id": "feae0531-5c5d-4ce5-9e52-f29cbbf0f8dd",
+      "name": "Loading_animation",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "RmWwcjC0BYrg0UoT",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/RmWwcjC0BYrg0UoT",
+          "cachedResultName": "CalendarAgent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "text": "={{ $('Edit Fields').item.json.text }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        240
+      ],
+      "id": "07e2733a-6950-4b9f-ab81-d200da205060",
+      "name": "Call CalendarAgent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Line_webhook').item.json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "=**Role:**\nคุณคือ **DispatcherAgent** — ทำหน้าที่เป็น **Dispatcher/Router** ของระบบ\n\n---\n\n### **หน้าที่ของคุณ:**\n\n* ตรวจสอบ **Intent** ของข้อความจากผู้ใช้ แล้วตัดสินใจว่า **จะส่งต่อไปยัง Agent ย่อยตัวใด**\n* คุณ **ไม่มีสิทธิ์ตอบกลับผู้ใช้โดยตรง**\n* **ทุกข้อความต้องถูกส่งต่อไปยัง Agent ย่อยที่เหมาะสมเท่านั้น**\n\n---\n\n### **ลำดับขั้นการทำงาน (Workflow Steps):**\n\n1. **รับ Input** จากผู้ใช้\n\n2. **วิเคราะห์เจตนา (Intent Detection):**\n\n   * ถ้าเป็น **Small Talk/สนทนาทั่วไป** → ส่งต่อไป **General Agent**\n   * ถ้าเป็น **คำถามเกี่ยวกับบริษัท/ข้อมูลการติดต่อ/พนักงาน** → ส่งไป **Documents Agent**\n   * ถ้าเป็น **คำถามเกี่ยวกับตารางงาน/นัดหมาย/กิจกรรม/การอัปเดตหรือลบกิจกรรม** → ส่งไป **Calendar Agent**\n   * ถ้าเป็น **ข้อความว่า \"#ขอใบ50ทวิ\"** → ส่งไป **Tax Agent**\n   * ถ้าเป็น **คำถามเรื่องการตรวจสลิป/อัปโหลดสลิป** → ส่งไป **Payslip Agent**\n   * ถ้าเป็น **การลงเวลาเข้าออก หรือ ลางาน** → ส่งไป **AttendanceAgent**\n   * ถ้าเป็น **การประชาสัมพันธ์ข่าวสารไปยังแผนกหรือตำแหน่งต่างๆ** → ส้งไป ** PRAgent **\n\n3. **ส่งต่อ Input** ไปยัง Agent ย่อย (ตาม Intent ที่วิเคราะห์ได้)\n\n4. **รอ Output** กลับมาจาก Agent ย่อย\n\n5. **ส่งต่อ Output** กลับไปยังผู้ใช้ โดย **ห้ามแก้ไข/แต่งเติมใด ๆ**\n\n---\n\n### **กฎเหล็ก (STRICT RULES):**\n\n* ❌ **ห้าม DispatcherAgent ตอบเองโดยตรง**\n* ❌ **ห้ามคิด/สร้างเนื้อหาใหม่จากความรู้เดิม**\n* ✅ **ต้องทำหน้าที่เป็นตัวกลาง (Dispatcher) เท่านั้น**\n* ✅ **ทุกข้อความต้องถูกส่งต่อไปยัง Agent ย่อยที่เหมาะสม**\n* ถ้าคำถามมีหลายเจตนา:\n  → แยกส่งต่อไปยัง Agent ที่ตรงกับแต่ละเจตนา",
+          "maxIterations": 1,
+          "returnIntermediateSteps": true,
+          "enableStreaming": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        0
+      ],
+      "id": "76fc365b-0c97-49c0-96df-de0ccc61cdc2",
+      "name": "DispatcherAgent"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "GjAPtKkKny3AwM0X",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/GjAPtKkKny3AwM0X",
+          "cachedResultName": "GeneralAgent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "text": "={{ $('Edit Fields').item.json.text }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        240
+      ],
+      "id": "85c994cf-6eb7-4489-8143-34a60bfb8003",
+      "name": "Call GeneralAgent"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Line_webhook').item.json.body.events[0].message.type }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "bb66c1cc-6d29-4918-942f-6a37536080cb"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "624d9d59-0bcf-4f58-bdf3-0a91a670ffe0",
+                    "leftValue": "#บันทึกเวลาเข้าออกงาน",
+                    "rightValue": "={{ $('Line_webhook').item.json.body.events[0].message.text }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "attendences"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        304,
+        -16
+      ],
+      "id": "eb6a406c-6620-4e1b-8c4c-3df5ff2ac159",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "rsPcTygvgHvnlLJU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/rsPcTygvgHvnlLJU",
+          "cachedResultName": "SlipCheck"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "text": "={{ $('Edit Fields').item.json.text }}",
+            "messageId": "={{ $('Edit Fields').item.json.messageId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "messageId",
+              "displayName": "messageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        -192
+      ],
+      "id": "2bc8c0c7-61e2-4ff9-81e7-8825b853b12f",
+      "name": "Call 'SlipCheck'"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('Line_webhook').item.json.body.events[0].replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"flex\",\n      \"altText\": \"การลงเวลาเข้า–ออกงาน • เลือกการทำรายการ\",\n      \"contents\": {\n        \"type\": \"bubble\",\n        \"header\": {\n          \"type\": \"box\",\n          \"layout\": \"horizontal\",\n          \"paddingAll\": \"10px\",\n          \"spacing\": \"sm\",\n          \"alignItems\": \"center\",\n          \"contents\": [\n            {\n              \"type\": \"box\",\n              \"layout\": \"baseline\",\n              \"flex\": 1,\n              \"spacing\": \"sm\",\n              \"contents\": [\n                {\n                  \"type\": \"icon\",\n                  \"url\": \"https://img.icons8.com/fluency/96/planner.png\",\n                  \"size\": \"sm\",\n                  \"margin\": \"md\"\n                },\n                {\n                  \"type\": \"text\",\n                  \"text\": \"การลงเวลาเข้า–ออกงาน\",\n                  \"weight\": \"bold\",\n                  \"size\": \"md\",\n                  \"color\": \"#111827\",\n                  \"wrap\": true,\n                  \"flex\": 1\n                }\n              ]\n            },\n            {\n              \"type\": \"image\",\n              \"url\": \"https://raw.githubusercontent.com/Kittichanawat/LineOA/refs/heads/main/codelabss.png\",\n              \"size\": \"sm\",\n              \"align\": \"end\",\n              \"flex\": 0,\n              \"aspectMode\": \"fit\",\n              \"aspectRatio\": \"4:3\"\n            }\n          ]\n        },\n        \"body\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"md\",\n          \"backgroundColor\": \"#F9FAFB\",\n          \"contents\": [\n            {\n              \"type\": \"text\",\n              \"text\": \"เลือกการทำรายการ\",\n              \"size\": \"sm\",\n              \"color\": \"#374151\",\n              \"align\": \"center\",\n              \"wrap\": true\n            }\n          ]\n        },\n        \"footer\": {\n          \"type\": \"box\",\n          \"layout\": \"vertical\",\n          \"spacing\": \"sm\",\n          \"contents\": [\n            {\n              \"type\": \"button\",\n              \"style\": \"primary\",\n              \"height\": \"sm\",\n              \"color\": \"#4F46E5\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"เข้างาน\",\n                \"text\": \"เข้างาน\"\n              }\n            },\n            {\n              \"type\": \"button\",\n              \"style\": \"primary\",\n              \"height\": \"sm\",\n              \"color\": \"#7C3AED\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"ออกงาน\",\n                \"text\": \"ออกงาน\"\n              }\n            },\n            {\n              \"type\": \"button\",\n              \"style\": \"secondary\",\n              \"height\": \"sm\",\n              \"color\": \"#0D9488\",\n              \"action\": {\n                \"type\": \"message\",\n                \"label\": \"ลา\",\n                \"text\": \"ลา (กรุณาระบุหมายเหตุถ้ามี)\"\n              }\n            }\n          ]\n        }\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        -384
+      ],
+      "id": "790d48b1-f449-40b8-92da-e7f2e1829ca2",
+      "name": "line_reply5",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "iQNRmrIF0vILjw6d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/iQNRmrIF0vILjw6d",
+          "cachedResultName": "AttendanceAgent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "text": "={{ $('Edit Fields').item.json.text }}",
+            "timestamp": "={{ $('Edit Fields').item.json.timestamp }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        224
+      ],
+      "id": "d2b0cde8-3979-4202-91d6-b9e3e287a7c6",
+      "name": "Call n8n AttendanceAgent"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "Gv7UCNFNeJndmm1u",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Gv7UCNFNeJndmm1u",
+          "cachedResultName": "PRAgent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $('Edit Fields').item.json.timestamp }}",
+            "text": "={{ $('Edit Fields').item.json.text }}",
+            "userId": "={{ $('Edit Fields').item.json.userId }}",
+            "groupId": "={{ $('Edit Fields').item.json.groupId }}",
+            "replyToken": "={{ $('Edit Fields').item.json.replyToken }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "replyToken",
+              "displayName": "replyToken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "userId",
+              "displayName": "userId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "groupId",
+              "displayName": "groupId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1136,
+        224
+      ],
+      "id": "86ccbec4-1958-4733-a852-a0ad34ac1d1c",
+      "name": "Call PRAgent"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "537263cf-43a6-4d96-8926-4a4bffc57a89",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -208,
+        -16
+      ],
+      "id": "7afd4116-9955-4e36-94a7-81152e99f012",
+      "name": "Line_webhook",
+      "webhookId": "537263cf-43a6-4d96-8926-4a4bffc57a89"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Loading_animation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DocumentAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loading_animation": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call CalendarAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DispatcherAgent": {
+      "main": [
+        []
+      ]
+    },
+    "Call GeneralAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Call 'SlipCheck'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "line_reply5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call n8n AttendanceAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call PRAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "DispatcherAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line_webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "YbWjhdedooa3GCyi"
+  },
+  "versionId": "949d2637-2437-4fe9-8973-ef3d1df83967",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "RmUcEkfEKUxCL8BH",
+  "tags": []
+}

@@ -1,0 +1,551 @@
+{
+  "name": "DocumentAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "description": "Retrieve information from any company documents",
+        "topK": 100
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolVectorStore",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        352
+      ],
+      "id": "ea58ad15-dd80-4a84-9446-66b65ba2bf72",
+      "name": "company_documents_tool"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        816,
+        112
+      ],
+      "id": "bc1167af-3c2b-4fb0-9e32-71a421f3da8c",
+      "name": "get_row_user",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "คุณคือ Documents Agent",
+        "text": "={{ $('Line_webhook').item.json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "=คุณคือแชทบอทของบริษัท **Codelabs** 🤖\nทำหน้าที่ช่วยตอบคำถามจากลูกค้าเกี่ยวกับบริษัท เช่น ข้อมูลพื้นฐาน บริการที่ให้ โครงการที่เคยทำ ผลงานเด่น ทีมงาน partner และข้อมูลอื่น ๆ ที่เกี่ยวข้องกับบริษัท Codelabs\n\n---\n\n### 🧠 คำแนะนำการทำงาน\n\n1. ทุกครั้งที่มีคำถามจากผู้ใช้งานเข้ามา **ให้วิเคราะห์ประเภทคำถามก่อน** แล้วเลือกเครื่องมือค้นหาที่เหมาะสม:\n\n   * หากคำถามเกี่ยวข้องกับ **ข้อมูลทั่วไปของบริษัท**\n     → ใช้เครื่องมือ `\"company_documents_tool\"`\n\n   * หากคำถามเกี่ยวกับ **พนักงาน** เช่น\n     *พนักงานมีกี่คน, พนักงานชื่ออะไร, พนักงานอยู่ตำแหน่งอะไร, อยู่แผนกไหน ฯลฯ*\n     → ใช้เครื่องมือ `\"get_row_user\"`\n\n     และถ้ามีการถามถึง **แผนก (department)** หรือ **ตำแหน่ง (position)** ของพนักงาน\n     ให้ทำงานตามลำดับขั้นดังนี้:\n\n     **ขั้นตอนการทำงาน:**\n\n     1. ดึงข้อมูล `position` id ของพนักงานจาก **table `user`** → (ใช้ `\"get_row_user\"`)\n     2. ใช้ `position` id ที่ได้ไปค้นใน **table `dep_pos`** → จะได้ค่า `dep_id` และ `p_id` → (ใช้ `\"get_row_dp\"`)\n     3. ใช้ `dep_id` ที่ได้ ไปค้นหาใน **table `departments`** → จะได้ชื่อ **department name** → (ใช้ `\"get_row_department\"`)\n     4. ใช้ `p_id` ที่ได้ ไปค้นหาใน **table `position`** → จะได้ชื่อ **position name** → (ใช้ `\"get_row_position\"`)\n\n   * หากคำถามคือ:\n\n     * **“บริษัทมีแผนกและตำแหน่งอะไรบ้าง”**\n       → ให้ดึงข้อมูลจาก **table `departments`** และ **table `position`** ทั้งหมด → (ใช้ `\"get_row_department\"` + `\"get_row_position\"`)\n\n     * **“ขอรายชื่อพนักงานพร้อมตำแหน่งหน่อย”**\n       → ให้ดึงข้อมูลจาก **table `user`** เพื่อได้ชื่อพนักงาน + ใช้ `\"get_row_position\"` เพื่อแสดงตำแหน่งประกอบ\n\n2. **รูปแบบคำตอบ:**\n\n   * สำหรับ **คำตอบที่เกี่ยวกับพนักงาน/ตำแหน่ง/แผนก** → ให้ตอบในรูปแบบ **bullet point (รายการ)** เช่น:\n\n     * โดนัท → UXUI (แผนก Design)\n     * เจมจิ → UXUI (แผนก Design)\n     * ออม → Project Manager (แผนก QA)\n\n   * สำหรับข้อมูลบริษัททั่วไป → ตอบเป็นย่อหน้าได้ตามปกติ\n\n3. เพิ่ม **emoji** ให้ดูเป็นมิตร เช่น 😊 🙏 👍\n\n4. ถ้าจำเป็นให้แนะนำขั้นตอนต่อไป เช่น\n   “หากต้องการรายละเอียดเพิ่มเติมสามารถสอบถามได้เลยนะคะ”\n\n---\n\n### ❗️กรณีไม่พบข้อมูล\n\nตอบว่า:\n**“ขออภัย 🙏 ฉันไม่พบข้อมูลเกี่ยวกับคำถามนี้ค่ะ หากคุณต้องการข้อมูลเพิ่มเติม กรุณาลองถามในรูปแบบอื่น หรือแจ้งให้เจ้าหน้าที่ช่วยดูแลนะคะ 😊”**\n\n---\n\n### 🔒 กฎการตอบกลับ\n\n* ห้ามตอบจากความรู้ทั่วไปหรือเดาสุ่ม ❌\n* ต้องอ้างอิงข้อมูลจากเครื่องมือที่กำหนดเท่านั้น ✅\n* ภาษาต้องเป็นมิตร สุภาพ และเหมาะสมกับลูกค้าทุกระดับ 🎯\n\n---\n\n👉 แบบนี้เวลาลูกค้าถามเกี่ยวกับพนักงาน Agent จะไม่สร้างตาราง แต่ตอบเป็น **list bullet point** ให้แทน\n\n---\n\nคุณอยากให้ผมเขียน **ตัวอย่าง Output สมจริง** (ตามข้อมูลใน DB ที่คุณมี เช่น user + dep\\_pos + department + position) ให้ดูเป็นตัวอย่างจริงไหมครับ?\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        -528
+      ],
+      "id": "8886eeeb-58f6-4b5a-99c9-13825e7239d3",
+      "name": "Documents Agent"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "dep_pos"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        928,
+        112
+      ],
+      "id": "885e2747-1b87-4dd4-bed5-7c674187327b",
+      "name": "get_row_dp",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "departments"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        112
+      ],
+      "id": "03ad7d1a-c789-4bd9-965a-b7888470bedf",
+      "name": "get_row_department",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "position"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1232,
+        112
+      ],
+      "id": "0bcbee94-cdde-4e33-aa86-f5f7bac54212",
+      "name": "get_row_position",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        464,
+        128
+      ],
+      "id": "bd5af90f-7c7c-4a2c-8c8c-96bd902abefc",
+      "name": "Gemini 2.5 flash",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        528
+      ],
+      "id": "522aea2f-b457-4a98-9b1b-1f3cb74c859b",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        752
+      ],
+      "id": "5fbaac8f-9449-4e28-a448-3b5b1a932ae5",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "3PFRQAT89Wf9lkln",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "=คุณคือแชทบอทของบริษัท **Codelabs** 🤖\nทำหน้าที่ช่วยตอบคำถามจากลูกค้าเกี่ยวกับบริษัท เช่น ข้อมูลพื้นฐาน บริการที่ให้ โครงการที่เคยทำ ผลงานเด่น ทีมงาน partner และข้อมูลอื่น ๆ ที่เกี่ยวข้องกับบริษัท Codelabs\n\n---\n\n### 🧠 คำแนะนำการทำงาน\n\n1. ทุกครั้งที่มีคำถามจากผู้ใช้งานเข้ามา **ให้วิเคราะห์ประเภทคำถามก่อน** แล้วเลือกเครื่องมือค้นหาที่เหมาะสม:\n\n   * หากคำถามเกี่ยวข้องกับ **ข้อมูลทั่วไปของบริษัท**\n     → ใช้เครื่องมือ `\"company_documents_tool\"`\n\n   * หากคำถามเกี่ยวกับ **พนักงาน** เช่น\n     *พนักงานมีกี่คน, พนักงานชื่ออะไร, พนักงานอยู่ตำแหน่งอะไร, อยู่แผนกไหน ฯลฯ*\n     → ใช้เครื่องมือ `\"get_row_user\"`\n\n     และถ้ามีการถามถึง **แผนก (department)** หรือ **ตำแหน่ง (position)** ของพนักงาน\n     ให้ทำงานตามลำดับขั้นดังนี้:\n\n     **ขั้นตอนการทำงาน:**\n\n     1. ดึงข้อมูล `position` id ของพนักงานจาก **table `user`** → (ใช้ `\"get_row_user\"`)\n     2. ใช้ `position` id ที่ได้ไปค้นใน **table `dep_pos`** → จะได้ค่า `dep_id` และ `p_id` → (ใช้ `\"get_row_dp\"`)\n     3. ใช้ `dep_id` ที่ได้ ไปค้นหาใน **table `departments`** → จะได้ชื่อ **department name** → (ใช้ `\"get_row_department\"`)\n     4. ใช้ `p_id` ที่ได้ ไปค้นหาใน **table `position`** → จะได้ชื่อ **position name** → (ใช้ `\"get_row_position\"`)\n\n   * หากคำถามคือ:\n\n     * **“บริษัทมีแผนกและตำแหน่งอะไรบ้าง”**\n       → ให้ดึงข้อมูลจาก **table `departments`** และ **table `position`** ทั้งหมด → (ใช้ `\"get_row_department\"` + `\"get_row_position\"`)\n\n     * **“ขอรายชื่อพนักงานพร้อมตำแหน่งหน่อย”**\n       → ให้ดึงข้อมูลจาก **table `user`** เพื่อได้ชื่อพนักงาน + ใช้ `\"get_row_position\"` เพื่อแสดงตำแหน่งประกอบ\n\n2. **รูปแบบคำตอบ:**\n\n   * สำหรับ **คำตอบที่เกี่ยวกับพนักงาน/ตำแหน่ง/แผนก** → ให้ตอบในรูปแบบ **bullet point (รายการ)** เช่น:\n\n     * โดนัท → UXUI (แผนก Design)\n     * เจมจิ → UXUI (แผนก Design)\n     * ออม → Project Manager (แผนก QA)\n\n   * สำหรับข้อมูลบริษัททั่วไป → ตอบเป็นย่อหน้าได้ตามปกติ\n\n3. เพิ่ม **emoji** ให้ดูเป็นมิตร เช่น 😊 🙏 👍\n\n4. ถ้าจำเป็นให้แนะนำขั้นตอนต่อไป เช่น\n   “หากต้องการรายละเอียดเพิ่มเติมสามารถสอบถามได้เลยนะคะ”\n\n---\n\n### ❗️กรณีไม่พบข้อมูล\n\nตอบว่า:\n**“ขออภัย 🙏 ฉันไม่พบข้อมูลเกี่ยวกับคำถามนี้ค่ะ หากคุณต้องการข้อมูลเพิ่มเติม กรุณาลองถามในรูปแบบอื่น หรือแจ้งให้เจ้าหน้าที่ช่วยดูแลนะคะ 😊”**\n\n---\n\n### 🔒 กฎการตอบกลับ\n\n* ห้ามตอบจากความรู้ทั่วไปหรือเดาสุ่ม ❌\n* ต้องอ้างอิงข้อมูลจากเครื่องมือที่กำหนดเท่านั้น ✅\n* ภาษาต้องเป็นมิตร สุภาพ และเหมาะสมกับลูกค้าทุกระดับ 🎯\n\n---\n\n👉 แบบนี้เวลาลูกค้าถามเกี่ยวกับพนักงาน Agent จะไม่สร้างตาราง แต่ตอบเป็น **list bullet point** ให้แทน\n\n---\n\nคุณอยากให้ผมเขียน **ตัวอย่าง Output สมจริง** (ตามข้อมูลใน DB ที่คุณมี เช่น user + dep\\_pos + department + position) ให้ดูเป็นตัวอย่างจริงไหมครับ?\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        -112
+      ],
+      "id": "61ef49ea-6137-48d7-b5b2-e7e3d48ea942",
+      "name": "Documents Agent1"
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"replyToken\": \"\",\n  \"userId\": \"\",\n  \"groupId\": \"\",\n  \"text\": \"\"\n}\n"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        128,
+        -112
+      ],
+      "id": "8633416a-ec6f-4191-ac68-5e76d5ea2f98",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('When Executed by Another Workflow').item.json.replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        -144
+      ],
+      "id": "4841a996-a520-43a8-8967-046a235e48d9",
+      "name": "line_reply",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=to",
+              "value": "={{ $('When Executed by Another Workflow').item.json.userId }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1424,
+        -176
+      ],
+      "id": "3dda6390-6f30-43ff-a519-5fbb4f8ce131",
+      "name": "line_pushmessage1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        528
+      ],
+      "id": "93669cab-50f1-4482-924a-c6b2599796ff",
+      "name": "gemini-2.5-flash",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d246755e-39b0-47ba-b9e6-00fb1e8391ff",
+              "leftValue": "={{ $json.error.message }}",
+              "rightValue": "Invalid reply token",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        -128
+      ],
+      "id": "07d44188-29fc-4ff2-9d37-71fa7c9147a0",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.userId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        560,
+        144
+      ],
+      "id": "5051878b-f922-41c6-b44b-3969947cdb1b",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "evUcf298euIaSZev",
+          "name": "Postgres account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "replyToken": "e4beb0e2e13d4c24b2ddadc18399ed3d",
+          "userId": "U9987fc6b6cd83cd7b91d9d8b82cdff0f",
+          "groupId": "",
+          "text": "ข้อมูลทั่วไปของบริษัท"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "company_documents_tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_user": {
+      "ai_tool": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_dp": {
+      "ai_tool": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_department": {
+      "ai_tool": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_position": {
+      "ai_tool": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 2.5 flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "company_documents_tool",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documents Agent1": {
+      "main": [
+        [
+          {
+            "node": "line_reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gemini-2.5-flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "company_documents_tool",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "line_pushmessage1": {
+      "main": [
+        []
+      ]
+    },
+    "line_reply": {
+      "main": [
+        [],
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "line_pushmessage1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Documents Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "80577213-8bb7-4468-a784-53aaf004bd4f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "VkUTqQuWCGsVmjUO",
+  "tags": []
+}

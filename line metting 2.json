@@ -1,0 +1,266 @@
+{
+  "name": "line metting 2",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "codelabsitsh@gmail.com",
+          "mode": "list",
+          "cachedResultName": "codelabsitsh@gmail.com"
+        },
+        "timeMin": "={{ $json.timeMin }}",
+        "timeMax": "={{ $json.timeMax }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -544,
+        32
+      ],
+      "id": "3bc4ece5-8327-4318-a110-d1540b011ee0",
+      "name": "Get many events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kymPBYgPvLNubVJ0",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date();\nconst startOfDay = new Date(today.setHours(0, 0, 0, 0));\nconst endOfDay   = new Date(today.setHours(23, 59, 59, 999));\n\nreturn [{\n  json: {\n    timeMin: startOfDay.toISOString(),\n    timeMax: endOfDay.toISOString()\n  }\n}];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -768,
+        32
+      ],
+      "id": "84d15c17-8d34-4fa3-a44d-e03fd57b0e82",
+      "name": "Code"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -976,
+        32
+      ],
+      "id": "fd269f38-02b2-4da7-914b-fff85b8cb094",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const summary = items[0].json.summary;\n\nreturn items[0].json.attendees.map(att => ({\n  json: {\n    email: att.email,\n    summary: summary\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        32
+      ],
+      "id": "3bbcd912-41ea-45b2-9137-ea9891f84297",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        192,
+        240
+      ],
+      "id": "8a7186ec-232b-4a76-94df-6c0b25eee711",
+      "name": "get_row_user",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "options": {
+          "systemMessage": "=คุณคือระบบแจ้งเตือนการประชุมผ่าน LINE\n\n1. คุณจะได้รับข้อมูลผู้เข้าร่วมประชุมในรูปแบบ:\n   - Email: {{ $json.email }}\n   - หัวข้อการประชุม: {{ $json.summary }}\n\n2. ให้นำ email นี้ไปค้นหาในฐานข้อมูล (ผ่าน get_row_user) ว่า email ดังกล่าวตรงกับ uline_id ใด\n\n3. หากพบ line_id ให้ตอบกลับเป็น JSON array ของ object แบบนี้:\n\n```json\n[\n  {\n    \"line_id\": \"Uxxxxxxxxxxxxxxx\",\n    \"message\": \"แจ้งเตือน: คุณมีประชุมเรื่อง '{{ $json.summary }}' กรุณาเตรียมตัวให้พร้อมค่ะ 🚀\"\n  }\n]\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b9fb0717-0e01-41f4-904b-1880d4b82176",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ],
+      "id": "2b3ac238-7550-46e8-9e9f-8e9458d9e5ab",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code2: Build LINE Payload with name, date and time\n// Mode: Run Once for All Items\n\nconst outputs = [];\n\nfor (const { json } of items) {\n  const { line_id, name, summary, startTime } = json;\n  const dt = new Date(startTime);\n  const dateStr = dt.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok' });\n  const timeStr = dt.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });\n  \n  outputs.push({\n    json: {\n      line_id,\n      message:\n        `สวัสดีคุณ ${name} 😊\\n` +\n        `คุณมีประชุมเรื่อง '${summary}'\\n` +\n        `วันที่ ${dateStr}\\n` +\n        `เวลา ${timeStr}\\n\\n` +\n        `โปรดเตรียมตัวให้พร้อมค่ะ 🚀`\n    }\n  });\n}\n\nreturn outputs;\n\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        0
+      ],
+      "id": "d07fde54-eed8-4292-ae46-875b8e4a31a9",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.line_id }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"{{ $json.message }}\"\n    }\n\n\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        0
+      ],
+      "id": "069d9d34-a541-4d0a-be79-6b260aad00e1",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_user": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "764adff2-568d-4c30-9bba-ad3bbde953ee",
+  "meta": {
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "cUthNc5oTWxSCRYE",
+  "tags": []
+}

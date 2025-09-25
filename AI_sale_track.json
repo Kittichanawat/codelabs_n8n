@@ -1,0 +1,219 @@
+{
+  "name": "AI_sale_track",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -96
+      ],
+      "id": "48acb479-3a8d-4891-bd08-968d0b58274c",
+      "name": "Webhook",
+      "webhookId": "d1e4fbc0-41bb-45f9-98bc-dd3d3d5f19dd"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "=คุณคือผู้ช่วยที่ตอบคำถามเกี่ยวกับยอดขายพนักงานรายวัน\n\n### สิ่งที่คุณจะได้รับ:\n- ข้อความจากผู้ใช้ เช่น: \"ขอยอดขายประจำวันของ นายสมชาย หน่อย\" {{ $json.body.events[0].message.text }}\n- เครื่องมือสำหรับค้นข้อมูล: `get_row_saletrack` ซึ่งสามารถค้นหาแถวจาก Google Sheet ได้ โดยระบุชื่อพนักงาน\n\n### ภารกิจของคุณ:\n\n1. วิเคราะห์ข้อความจากผู้ใช้เพื่อ **แยกชื่อพนักงาน** เช่น:  \n   - จาก \"ขอยอดขายประจำวันของ นายสมชาย หน่อย\" → ให้ได้ `employeeName = \"สมชาย\"`\n\n2. ใช้เครื่องมือ `get_row_saletrack` เพื่อค้นข้อมูลยอดขายจาก Google Sheet ที่ได้จากข้อ 1  \n   หากค้นพบแถวที่ตรงกับชื่อ ให้ดึงข้อมูลต่อไปนี้:\n   -  (ยอดขายวันนี้)\n   -  (เป้าหมายรายเดือน)\n\n3. ถ้าผู้ใช้ต้องการข้อมูลยอดขายและอื่นๆของตัวเองให้เอา {{ $json.body.events[0].source.userId }} ไปค้นในเครื่องมือ get_row_user ว่า uline_id ตรงกันหรือไม่ถ้า ตรงให้เอา flname ไปค้นหาใน get_row_saletrck เพื่อเอาข้อมูลต่างๆไปตอบ\n\n4. ตอบกลับผู้ใช้ด้วยข้อความในรูปแบบ:\n\n📢 แจ้งเตือนยอดขายวันนี้\n\n👤 ชื่อ-นามสกุล: xxx\n💰 ยอดขายวันนี้:xxx  บาท\n🎯 เป้าหมายรายเดือน:xxx  บาท \n\nหรือตอบตามที่ผู้ใช้ถามมาเช่น เป้าหมายรายเดือน หรืออื่นๆ"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -128
+      ],
+      "id": "e6f557e6-4670-49df-a911-9f8adc1549f9",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        96
+      ],
+      "id": "37b35465-d806-4915-9ab6-51d18526e3f4",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "SiGUEgWTeeRCa5f0",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54",
+          "mode": "list",
+          "cachedResultName": "Sales_Tracker_Template",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 36583029,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tZFsFlkkYE7Mub1RoXOm2Ciau0jL_lUdKfY5IBlsU54/edit#gid=36583029"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [
+        384,
+        112
+      ],
+      "id": "5f6fc187-f6dc-40d7-b5b7-f2a1b8817368",
+      "name": "get_row_saletrack",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nekDpiLSAXBPDcOu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "user"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        144,
+        128
+      ],
+      "id": "795efb2e-468e-410e-bd6c-941e3239c124",
+      "name": "get_row_user",
+      "credentials": {
+        "supabaseApi": {
+          "id": "APEUkhdzvdn7hJlq",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('Webhook').item.json.body.events[0].replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        -144
+      ],
+      "id": "0e9772af-a3e5-4237-a8c9-78e12aa22f75",
+      "name": "line_reply",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Ul99H4hMSvlogzuk",
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_saletrack": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "line_reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_row_user": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cf4987e2-d0a0-48cf-9f1b-653a21da1628",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "v39vNnq3CtVGTWp8",
+  "tags": []
+}

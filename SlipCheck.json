@@ -1,0 +1,689 @@
+{
+  "name": "SlipCheck",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        656
+      ],
+      "id": "b05b5732-5c52-4c88-bc5e-ba566f10f33d",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://vision.googleapis.com/v1/images:annotate?key=AIzaSyBMtPvaIivMlJpAJd1cahEd-EYVxccEz48",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"image\": {\n        \"content\": \"{{ $json.data }}\"\n      },\n      \"features\": [\n        {\n          \"type\": \"TEXT_DETECTION\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -192,
+        560
+      ],
+      "id": "37fcd1a8-7c7d-43d8-aaf7-5ad84023867b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=คุณคือผู้ช่วยในการตรวจสอบภาพสลิปการโอนเงิน  \nคุณจะได้รับข้อมูล 2 ส่วน:\n- ชื่อไฟล์: {{ $('Code1').item.json.fileName }}\n- ข้อความที่อ่านได้จากภาพ OCR: {{ $json.responses[0].textAnnotations[0].description }}\n\nภารกิจของคุณ:\n1. วิเคราะห์ข้อความว่าเป็น \"สลิปการโอนเงิน\" จริงหรือไม่ โดยใช้ความเข้าใจเชิงบริบท (เช่น มีคำว่า โอนเงิน, สำเร็จ, จำนวนเงิน, ธนาคาร, ผู้รับ, วัน/เวลา เป็นต้น)\n\n2. ตอบกลับในรูปแบบ JSON **โดยห้ามตอบอะไรเกินนี้เด็ดขาด**\n\n### รูปแบบที่ต้องการ:\n\n{\n  \"fileName\": \"ชื่อไฟล์\",\n  \"isSlip\": true หรือ false\n  \"message\": \"ให้ตอบกลับ ว่าทำการอัพโหลดสำเร็จหรือไม่ ถ้าไม่สำเร็จให้บอกเหตุผลด้วย ถ้ารูปที่ส่งไม่มาไม่ใช่ภาพสลิปการโอนเงินกรุณาส่งภาพที่เป็น สลิปโอนเงิน\"\n}\n\nให้ตอบกลับด้วยคำสุภาพและใส่และเป็นมิตร emoji เพิ่มความสวยงามด้วย และพยายามให้คำแนะนำเพิ่มเติมกับ user เสมอ\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        48,
+        576
+      ],
+      "id": "dc14f770-64e6-42cf-8ce2-c91f164503fb",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "84933f73-0763-49a6-997a-e0c8c704f833",
+              "leftValue": "={{ $json.isSlip }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        592
+      ],
+      "id": "2550dc9b-b6af-4e8f-a047-422e19ce7de7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const fileName = item.binary?.data?.fileName || 'unknown';\n\n  return {\n    json: {\n      fileName,\n      id: item.json?.id || 'unknown-id' // ถ้ามีใช้ในขั้นตอนอัปโหลด\n    },\n    binary: {\n      data: item.binary?.data // สำคัญ! ต้องใส่ภายใต้ฟิลด์ data\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        224
+      ],
+      "id": "8caa7eef-146f-4a74-9e02-e859e0389c8d",
+      "name": "Add_filename"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const raw = item.json.output;\n\n  // ลบเครื่องหมาย markdown ออก (```json และ ```)\n  const cleaned = raw.replace(\"```json\\n\", \"\").replace(\"\\n```\", \"\");\n\n  // แปลงจาก string เป็น JSON object\n  const parsed = JSON.parse(cleaned);\n\n  return {\n    json: {\n      fileName: parsed.fileName,\n      isSlip: parsed.isSlip,\n      message: parsed.message,\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        544
+      ],
+      "id": "e983a95e-e84b-40b1-99e9-d2cbe24dc87e",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "url": "=https://api-data.line.me/v2/bot/message/{{ $json.messageId }}/content",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1200,
+        656
+      ],
+      "id": "352a621c-8a2b-4261-9012-b65d5f1ea16c",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.body.events[0].message.id + (\n  $binary.data.mimeType === 'image/png' ? '.png' :\n  $binary.data.mimeType === 'image/jpeg' ? '.jpg' : '.bin'\n) }}\n",
+        "options": {
+          "append": true
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        656
+      ],
+      "id": "a80c6031-66d9-48e9-acbd-97cbf32edff3",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(({ json, binary }) => {\n  const mimeType = binary.data.mimeType || 'application/octet-stream';\n\n  const now = new Date();\n  const formatted = now.toISOString().replace(/:/g, '-').split('.')[0]; // เช่น 2025-07-23T14-03-55\n  const today = $now.toISODate();\n; // เช่น 2025-07-23\n\n  const extension =\n    mimeType === 'image/png' ? '.png' :\n    mimeType === 'image/jpeg' ? '.jpg' :\n    mimeType === 'image/webp' ? '.webp' :\n    '.bin';\n\n  const newFileName = `${formatted}${extension}`;\n\n  // ตั้งชื่อไฟล์ใหม่ใน binary\n  binary.data.fileName = newFileName;\n\n  // เพิ่มชื่อไฟล์และวันที่ใน json\n  json.fileName = newFileName;\n  json.today = today;\n\n  return {\n    json,\n    binary: {\n      data: binary.data\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -704,
+        656
+      ],
+      "id": "e0c75920-69e3-4525-b439-449f5513c981",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "=data",
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        272,
+        0
+      ],
+      "id": "3284c94f-ef22-40f2-a22e-5ecfea77f12c",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $now.toISODate() }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz",
+          "mode": "list",
+          "cachedResultName": "check_slip",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -848,
+        32
+      ],
+      "id": "c285a954-bba2-4cc9-811b-f54728fdf14a",
+      "name": "Create folder",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "=fileName",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d8d4f480-3c8b-4772-9ca2-34cd967fafe6",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -528,
+        176
+      ],
+      "id": "94d5cdb7-95cb-4bc3-ba80-5aa23701a036",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "550584ba-159c-4b85-92db-c3cf1d1a058a",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1120,
+        144
+      ],
+      "id": "f44ae04a-a41e-4df9-9cd2-87d6e732b43b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $now.toISODate() }}\n",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz",
+            "mode": "list",
+            "cachedResultName": "check_slip",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1oQQRFEp3jlLas5vjFeLUF4_-yDxmogBz"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1056,
+        304
+      ],
+      "id": "3725e1fd-85b8-4582-8fc5-05c3e414c3a5",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "mgUv5C9dQGL13qkr",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        0,
+        480
+      ],
+      "id": "cc2a91ac-7f27-44f7-b1fe-042f5280b582",
+      "name": "OpenRouter Chat Model2",
+      "credentials": {
+        "openRouterApi": {
+          "id": "UZ6Elvcec4x2bqXA",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('When Executed by Another Workflow').item.json.replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $('Code').item.json.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        864,
+        576
+      ],
+      "id": "29afea28-4f31-4ce8-9190-6cee33c0dabd",
+      "name": "line_reply1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=replyToken",
+              "value": "={{ $('When Executed by Another Workflow').item.json.replyToken }}"
+            },
+            {
+              "name": "=messages[0].type",
+              "value": "=text"
+            },
+            {
+              "name": "messages[0].text",
+              "value": "={{ $('Code').item.json.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "59b31440-da69-484b-a1ea-22f2142c206b",
+      "name": "line_reply2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Y8a3jCgFLO8xLPct",
+          "name": "CodelabsBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"replyToken\": \"\",\n  \"userId\": \"\",\n  \"groupId\": \"\",\n  \"text\": \"\",\n  \"messageId\": \"\"\n}\n"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1520,
+        656
+      ],
+      "id": "7b515eb9-b280-47c8-914d-8882fd3ee3e8",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "replyToken": "3254f6043fae4095b331e2d090af9424",
+          "userId": "U9987fc6b6cd83cd7b91d9d8b82cdff0f",
+          "groupId": "",
+          "messageId": "580210171981857077"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "line_reply1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add_filename": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "line_reply2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create folder": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Add_filename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Create folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "7c826259-8308-4a0a-8e9e-3224ec31e6b1",
+  "meta": {
+    "instanceId": "1e3678d4caf6490fe7906ba4fa1115742b871b8afaa4f34185c0324eafb64e05"
+  },
+  "id": "rsPcTygvgHvnlLJU",
+  "tags": []
+}
